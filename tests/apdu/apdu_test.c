@@ -13,8 +13,9 @@
 
 void dump_apdu(struct ss_apdu *apdu)
 {
-	printf("cla: %02x, ins: %02x, p1: %02x, p2: %02x, p3: %02x, lc: %u, le: %u\n\n", apdu->hdr.cla, apdu->hdr.ins,
-	       apdu->hdr.p1, apdu->hdr.p2, apdu->hdr.p3, apdu->lc, apdu->le);
+	printf("cla: %02x, ins: %02x, p1: %02x, p2: %02x, p3: %02x, lc: %u, le: %u, processed: %u, malformed: %u\n\n",
+	       apdu->hdr.cla, apdu->hdr.ins, apdu->hdr.p1, apdu->hdr.p2, apdu->hdr.p3, apdu->lc, apdu->le,
+	       apdu->processed_bytes, apdu->malformed);
 }
 /* See also RFC 4493, section 4, Example 1 */
 void apdu_test_select_extended(void)
@@ -35,6 +36,7 @@ void apdu_test_select(void)
 	dump_apdu(&apdu);
 }
 
+/* Lenient: ISO/IEC 7816-4 §5.1 wants a two-byte Le after an extended Lc, the parser also takes one byte. */
 void apdu_test_select_extended_bad_le(void)
 {
 	fprintf(stderr, "apdu_test_select_extended_bad_le\n");
