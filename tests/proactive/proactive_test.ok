@@ -1,4 +1,7 @@
 put 253 bytes: rc=-22 data_len=0 ready=1
 put 300 bytes: rc=-22 data_len=0 ready=1
+put 1 bytes: rc=0 data_len=3 ready=0
+put 127 bytes: rc=0 data_len=129 ready=0
+put 128 bytes: rc=0 data_len=131 ready=0
 put 252 bytes: rc=0 data_len=255 ready=0
 put 10 bytes: rc=-16 data_len=255 ready=0
