@@ -519,7 +519,7 @@ int ss_uicc_pin_update_pst_do(struct ss_buf *pin_stat_templ)
 	}
 
 	uint8_t pins_enabled = 0;
-	int i = 0;
+	size_t i = 0;
 	/* There is only 1 byte allocated to store the bits */
 	assert(SS_ARRAY_SIZE(pins_in_psdo) <= 7);
 	for (i = 0; i < SS_ARRAY_SIZE(pins_in_psdo); ++i) {
@@ -550,7 +550,7 @@ struct ss_buf *ss_uicc_pin_gen_pst_do(void)
 {
 	struct ss_buf *pin_stat_templ;
 	int rc;
-	int i = 0;
+	size_t i = 0;
 
 	pin_stat_templ = ss_buf_alloc(3 + 3 * SS_ARRAY_SIZE(pins_in_psdo));
 	if (!pin_stat_templ)

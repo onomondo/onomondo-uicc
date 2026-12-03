@@ -42,8 +42,9 @@ static void record_file_change(struct ss_apdu *apdu)
 
 	if (apdu->ctx->fs_chg_record)
 		rc = ss_fs_chg_add(apdu->ctx->fs_chg_filelist, &apdu->lchan->fs_path);
-	if (rc < 0)
+	if (rc < 0) {
 		SS_LOGP(SFILE, LERROR, "file change not recorded!\n");
+	}
 #endif
 }
 
@@ -771,10 +772,11 @@ int ss_uicc_file_ops_cmd_search_record(struct ss_apdu *apdu)
 
 	SS_LOGP(SFILE, LDEBUG, "search parameter:\n");
 	SS_LOGP(SFILE, LDEBUG, " search string: %s\n", ss_hexdump(search_string, search_string_len));
-	if (search_offset_dyn)
+	if (search_offset_dyn) {
 		SS_LOGP(SFILE, LDEBUG, " search offset: first occurrence of %02x in record\n", search_byte);
-	else
+	} else {
 		SS_LOGP(SFILE, LDEBUG, " search offset: %u\n", search_offset);
+	}
 	SS_LOGP(SFILE, LDEBUG, " search begins at record: %u\n", search_record_number);
 	SS_LOGP(SFILE, LDEBUG, " search direction: %s\n", search_dir_forward ? "forward" : "backward");
 
@@ -1029,10 +1031,11 @@ static int select_path(struct ss_apdu *apdu, bool from_mf)
 	struct ss_file *selected_file;
 	int rc;
 
-	if (from_mf)
+	if (from_mf) {
 		SS_LOGP(SFILE, LDEBUG, "selecting by path from MF\n");
-	else
+	} else {
 		SS_LOGP(SFILE, LDEBUG, "selecting by path from current DF\n");
+	}
 
 	/* Check for a messed up path. */
 	if (apdu->lc % 2)

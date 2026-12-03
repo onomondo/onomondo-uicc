@@ -114,10 +114,11 @@ void ss_uicc_refresh_session_end(struct ss_context *ctx)
 			continue;
 		}
 		rc = ss_storage_write_file(&path, loci_files[i].content, 0, loci_files[i].len);
-		if (rc < 0)
+		if (rc < 0) {
 			SS_LOGP(SREFRESH, LERROR, "file %04x not writeable\n", loci_files[i].fid);
-		else
+		} else {
 			SS_LOGP(SREFRESH, LINFO, "file %04x reset after the EF.IMSI change\n", loci_files[i].fid);
+		}
 	}
 	ss_path_reset(&path);
 }

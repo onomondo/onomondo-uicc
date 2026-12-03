@@ -26,7 +26,7 @@ struct ss_file_blacklist {
 /* Some files serve special internal purposes even though they have 16 bit file
  * identifiers. We don't want the terminal to be notified about file changes
  * in those files even when there is a file change */
-const static struct ss_file_blacklist blacklist[] = {
+static const struct ss_file_blacklist blacklist[] = {
 	{ .path_len = 4, .path = "\x3F\x00\xA0\x01" },
 	{ .path_len = 4, .path = "\x3F\x00\xA0\x02" },
 	{ .path_len = 4, .path = "\x3F\x00\xA0\x03" },
@@ -212,7 +212,7 @@ int ss_fs_chg_add(uint8_t filelist[SS_FS_CHG_BUF_SIZE], const struct ss_list *pa
 	/* Check if there is still enough memory to store the new entry, inform
 	 * the caller when we are out of memory */
 	bytes_free = SS_FS_CHG_BUF_SIZE - (files - filelist);
-	if (bytes_free < path_packed_len)
+	if (bytes_free < (size_t)path_packed_len)
 		return -ENOMEM;
 
 	/* Store path in list and increment number of files, but only if the

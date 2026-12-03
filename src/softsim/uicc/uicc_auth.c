@@ -109,7 +109,7 @@ static int get_seq_data(struct milenage_seq_data *seq_data)
 	struct ss_list seq_data_path;
 	struct ss_buf *seq_data_raw;
 	int rc;
-	int file_offset = 0;
+	size_t file_offset = 0;
 
 	/* File format:
 	 * | 64-bit SEQ_M values ]
