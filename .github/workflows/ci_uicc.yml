@@ -83,3 +83,13 @@ jobs:
 
       - name: Test Project
         run: cd build && ctest --output-on-failure
+
+      - name: Build with -Wextra -Werror, with and without logs
+        if: matrix.compiler == 'gcc'
+        run: |
+          cmake -S . -B build-wextra -DBUILD_TESTING=y -DCONFIG_USE_SYSTEM_HEAP=y ${{ matrix.flags }} "-DCMAKE_C_FLAGS=-Wextra -Werror"
+          cmake --build build-wextra
+          cmake -S . -B build-logless -DBUILD_TESTING=n -DCONFIG_BUILD_LIB_ONLY=y -DCONFIG_USE_SYSTEM_HEAP=y ${{ matrix.flags }} "-DCMAKE_C_FLAGS=-Wextra -Werror"
+          cmake --build build-logless
+        env:
+          CC: ${{ matrix.compiler }}
