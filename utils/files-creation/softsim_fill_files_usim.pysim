@@ -59,7 +59,7 @@ echo "populate 6fad, EF.AD"
 select MF
 select ADF.USIM
 select EF.AD
-update_binary 01000803
+update_binary 01000802
 
 
 #3GPP TS 31.102, section 4.2.21
