@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.5.2](https://github.com/onomondo/onomondo-uicc/compare/v2.5.1...v2.5.2) (2026-12-04)
+
+
+### Bug Fixes
+
+* build the library cleanly with gcc -Wextra ([#241](https://github.com/onomondo/onomondo-uicc/issues/241)) ([14afc6e](https://github.com/onomondo/onomondo-uicc/commit/14afc6e8ed3f3ae24488d098e3850b3721f71452))
+
 ## [2.5.1](https://github.com/onomondo/onomondo-uicc/compare/v2.5.0...v2.5.1) (2026-11-25)
 
 
