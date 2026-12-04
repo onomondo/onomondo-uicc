@@ -56,7 +56,7 @@ static int decode_addr(struct ss_sms_addr *addr_dec, const uint8_t *addr, size_t
 	n_bytes = n_digits / 2;
 	if (n_digits % 2)
 		n_bytes++;
-	if (addr_len < n_bytes + 2)
+	if (addr_len < (size_t)n_bytes + 2)
 		return -EINVAL;
 	addr++;
 

@@ -154,12 +154,14 @@ static int concat_sm(struct ss_uicc_sms_rx_state *state, uint8_t *tp_ud, size_t 
 	/* Refuse messages the part budget cannot hold: every buffered part
 	 * costs heap, so an over-long concatenation from the wire must not be
 	 * collected at all. */
+#if SS_SMS_RX_MAX_PARTS < 255
 	if (msg_parts > SS_SMS_RX_MAX_PARTS) {
 		SS_LOGP(SSMS, LERROR, "message %u reports %u parts, refusing to buffer more than %u.\n", msg_id,
 			msg_parts, SS_SMS_RX_MAX_PARTS);
 		clear_state(state);
 		return SS_SW_ERR_WRONG_PARAM_INCORRECT_DATA;
 	}
+#endif
 
 	/* Clear state when a new message is detected. Idle is msg_parts == 0 (a
 	 * latched part count is never 0); the reference number may legally be 0. */
@@ -363,14 +365,14 @@ int ss_uicc_sms_rx(struct ss_context *ctx, struct ss_buf *sms_tpdu, size_t *resp
 		*response_len = 0;
 		goto leave;
 	}
-	assert(sm_hdr_len <= sms_tpdu->len);
+	assert((size_t)sm_hdr_len <= sms_tpdu->len);
 
 	switch (sm_hdr.tp_mti) {
 	case SMS_MTI_DELIVER:
 		tp_ud = sms_tpdu->data + sm_hdr_len;
 		tp_ud_len = sms_tpdu->len - sm_hdr_len;
 		if (sm_hdr.u.sms_deliver.tp_udhi) {
-			if (tp_ud[0] + 1 <= tp_ud_len) {
+			if ((size_t)tp_ud[0] + 1 <= tp_ud_len) {
 				ud_hdr = tp_ud + 1;
 				ud_hdr_len = tp_ud[0];
 

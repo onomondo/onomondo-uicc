@@ -38,10 +38,11 @@ static int gen_abs_host_path(char *def_path, const struct ss_list *path, bool de
 	int rc;
 
 	if (ss_list_empty(path)) {
-		if (def)
+		if (def) {
 			SS_LOGP(SSTORAGE, LERROR, "%s: unable to generate path to load file definition\n", division);
-		else
+		} else {
 			SS_LOGP(SSTORAGE, LERROR, "%s: unable to generate path to load file content\n", division);
+		}
 		return -EINVAL;
 	}
 

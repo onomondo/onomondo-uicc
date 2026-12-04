@@ -417,7 +417,7 @@ int ss_fcp_get_tag_min_len(struct ss_buf *fci, uint8_t tag, size_t min_len, stru
  *  \returns 0 if valid, -EINVAL otherwise (fci unchanged). */
 int ss_fcp_normalize(struct ss_buf *fci)
 {
-	struct ber_tlv_hdr hdr, tmpl, ie;
+	struct ber_tlv_hdr hdr, tmpl = { 0 }, ie;
 	const uint8_t *tmpl_start = NULL;
 	size_t pos = 0;
 

@@ -80,7 +80,7 @@ static struct ss_list *btlv_decode(const uint8_t *enc, size_t len, const struct 
 	const struct ber_tlv_desc *ie_descr;
 	size_t used_len;
 	size_t remaining_len = len;
-	int i = 0;
+	size_t i;
 
 	struct ss_list *list;
 
