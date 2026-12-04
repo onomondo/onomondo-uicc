@@ -207,5 +207,5 @@ as 8 hex digits; `CONFIG_ALT_FILE_SEPARATOR` flattens the separators to `_`).
   DF's `5f100001` registry ([architecture.md](architecture.md#storage-stack)), not
   through FCP tag `88`. Change both when you change one.
 - Upgrades: a new library version does not migrate an existing tree. A fix to `files/`
-  reaches a device only through re-provisioning or your own migration, so diff your
+  reaches a device only through a new tree or your own migration, so diff your
   tree against `files/` of the release you move to.
