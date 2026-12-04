@@ -196,3 +196,16 @@ as 8 hex digits; `CONFIG_ALT_FILE_SEPARATOR` flattens the separators to `_`).
 - ROM images: [`utils/files-c-array/toCArray.py`](../utils/files-c-array/toCArray.py)
   renders `files/` into C arrays (binary flavor for the compact backend, hex for the
   default).
+- Custom trees, access rules: an FCP's tag `8B` names a record of this tree's EF.ARR
+  (`2f06` under the MF, `6f06` in the USIM). An FCP taken from another card keeps that
+  card's record numbers, which mean something else here.
+  [`softsim_fill_files_efarr.pysim`](../utils/files-creation/softsim_fill_files_efarr.pysim)
+  lists what each record allows,
+  [`softsim_create_files.pysim`](../utils/files-creation/softsim_create_files.pysim)
+  which record each EF uses and the clause behind it.
+- Custom trees, SFIs: a command that addresses a file by SFI resolves it through the
+  DF's `5f100001` registry ([architecture.md](architecture.md#storage-stack)), not
+  through FCP tag `88`. Change both when you change one.
+- Upgrades: a new library version does not migrate an existing tree. A fix to `files/`
+  reaches a device only through re-provisioning or your own migration, so diff your
+  tree against `files/` of the release you move to.
