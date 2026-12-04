@@ -384,14 +384,14 @@ static const struct parse_hdr_case parse_hdr_cases[] = {
 	{ "short length", "82027821", 0, 0x82, 2, 4 },
 	{ "two-byte tag", "5f2001aa", 0, 0x5f20, 1, 4 },
 	{ "three-byte tag", "7f810501aa", 0, 0x7f8105, 1, 5 },
-	{ "empty input", "", -EINVAL },
-	{ "tag cut off", "5f", -EINVAL },
-	{ "length byte missing", "82", -EINVAL },
-	{ "long length cut off", "828201", -EINVAL },
-	{ "indefinite length 80", "8280", -EINVAL },
-	{ "too many length bytes", "828500000000010000", -EINVAL },
-	{ "value longer than buffer", "82050102", -EINVAL },
-	{ "huge length, no overflow", "8284ffffffff00", -EINVAL },
+	{ .name = "empty input", .hex = "", .expected_rc = -EINVAL },
+	{ .name = "tag cut off", .hex = "5f", .expected_rc = -EINVAL },
+	{ .name = "length byte missing", .hex = "82", .expected_rc = -EINVAL },
+	{ .name = "long length cut off", .hex = "828201", .expected_rc = -EINVAL },
+	{ .name = "indefinite length 80", .hex = "8280", .expected_rc = -EINVAL },
+	{ .name = "too many length bytes", .hex = "828500000000010000", .expected_rc = -EINVAL },
+	{ .name = "value longer than buffer", .hex = "82050102", .expected_rc = -EINVAL },
+	{ .name = "huge length, no overflow", .hex = "8284ffffffff00", .expected_rc = -EINVAL },
 };
 
 /* Aborts via assert() on the first failing test case */
