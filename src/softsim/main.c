@@ -68,7 +68,7 @@ static int vpcd_rx(int socket_fd, uint8_t *buf, size_t len)
 static int vpcd_tx(int socket_fd, uint8_t *buf, size_t len)
 {
 	uint16_t len_tx;
-	int rc;
+	ssize_t rc;
 
 	assert(len <= 0xffff);
 
@@ -78,7 +78,7 @@ static int vpcd_tx(int socket_fd, uint8_t *buf, size_t len)
 	if (rc != 2)
 		return -EINVAL;
 	rc = write(socket_fd, buf, len);
-	if (rc != len)
+	if (rc < 0 || (size_t)rc != len)
 		return -EINVAL;
 
 	return 0;
@@ -123,8 +123,9 @@ static int handle_request(struct ss_context *ctx, int socket_fd)
 		size_t request_length = rc;
 		/* Card APDU */
 		card_response_len = ss_transact(ctx, card_response, sizeof(card_response), vpcd_pdu, &request_length);
-		if (request_length >= 0 && request_length < rc)
+		if (request_length < (size_t)rc) {
 			SS_LOGP(SVPCD, LERROR, "APDU contained trailing bytes that were ignored.\n");
+		}
 		vpcd_tx(socket_fd, card_response, card_response_len);
 	}
 	return rc;
@@ -248,12 +249,13 @@ int main(void)
 		FD_SET(socket_fd, &fdset);
 
 		rc = select(socket_fd + 1, &fdset, NULL, NULL, &select_timer);
-		if (rc < 0)
+		if (rc < 0) {
 			SS_LOGP(SVPCD, LERROR, "error in select -- abort!\n");
-		else if (rc)
+		} else if (rc) {
 			handle_request(ctx, socket_fd);
-		else
+		} else {
 			SS_LOGP(SVPCD, LERROR, "select timeout -- pcscd silent?\n");
+		}
 
 		handle_poll(ctx);
 	}

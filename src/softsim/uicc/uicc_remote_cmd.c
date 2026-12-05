@@ -408,7 +408,7 @@ static bool setup_keys_from_tar(struct command_parameters *param, uint8_t *kic, 
 	bool ready_kid = !(param->in_cc || param->out_cc);
 	struct tar_record *record;
 	int rc;
-	int i;
+	size_t i;
 
 	ss_fs_init(&tar_path);
 	rc = ss_fs_select(&tar_path, TAR_KEY_FID);

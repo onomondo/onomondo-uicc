@@ -43,8 +43,8 @@ void ss_utils_aes_decrypt(uint8_t *buffer, size_t buffer_len, const uint8_t *key
 	void *aes_ctx;
 	uint8_t cbc[AES_BLOCKSIZE] = { 0 }; /* IV, all zero */
 	uint8_t next_cbc[AES_BLOCKSIZE];
-	int i;
-	int j;
+	size_t i;
+	size_t j;
 
 #ifdef CONFIG_EXTERNAL_KEY_LOAD
 	COPY_EXTERNAL_KEY_TO_LOCAL_VAR()
@@ -81,8 +81,8 @@ void ss_utils_aes_encrypt(uint8_t *buffer, size_t buffer_len, const uint8_t *key
 {
 	void *aes_ctx;
 	uint8_t cbc[AES_BLOCKSIZE] = { 0 }; /* IV, all zero */
-	int i;
-	int j;
+	size_t i;
+	size_t j;
 
 #ifdef CONFIG_EXTERNAL_KEY_LOAD
 	COPY_EXTERNAL_KEY_TO_LOCAL_VAR()
@@ -181,7 +181,7 @@ void ss_utils_aes_cc_feed(struct utils_aes_cc_ctx *cc, const uint8_t *data, size
 	/*! Calculation of the cryptographic checksum (CC) using AES.
 	 *  (See also RFC 4493, section 2.2) */
 
-	int j;
+	size_t j;
 	uint8_t padd;
 	bool padded = false;
 

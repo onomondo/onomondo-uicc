@@ -26,10 +26,10 @@ static struct needle {
 	uint8_t bytes[2 * KEY_LEN];
 	size_t len;
 } needles[] = {
-	{ "K" },
-	{ "OP/OPc" },
-	{ "K as hex text" },
-	{ "OP/OPc as hex text" },
+	{ .what = "K" },
+	{ .what = "OP/OPc" },
+	{ .what = "K as hex text" },
+	{ .what = "OP/OPc as hex text" },
 };
 
 static int armed;
