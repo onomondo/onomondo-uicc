@@ -94,6 +94,8 @@ void ss_free_ctx(struct ss_context *ctx)
 	/* Clear all proactive sim related state (cat) */
 	ss_uicc_sms_rx_clear(ctx);
 	ss_uicc_sms_tx_clear(ctx);
+	/* A port may end the card session here, without ss_reset() */
+	ss_uicc_refresh_session_end(ctx);
 #endif
 
 	ss_uicc_lchan_free(ctx);
@@ -120,8 +122,17 @@ void ss_reset(struct ss_context *ctx)
 #ifndef CONFIG_DISABLE_SMS
 	ss_uicc_sms_rx_clear(ctx);
 	ss_uicc_sms_tx_clear(ctx);
+	/* Consumes refresh_state, so it runs before the memset below */
+	ss_uicc_refresh_session_end(ctx);
 #endif
 	memset(&ctx->proactive, 0, sizeof(ctx->proactive));
+
+#ifndef CONFIG_DISABLE_SMS
+	/* A reset makes the terminal read every file again (TS 102 223, 6.4.7),
+	 * so pending changes are moot; a borrowed list is left alone. */
+	if (!ctx->fs_chg_is_borrowed)
+		ctx->fs_chg_filelist[0] = 0;
+#endif
 
 	return;
 }
@@ -259,13 +270,6 @@ static int apdu_transact(struct ss_context *ctx, struct ss_apdu *apdu)
 			SS_LOGP(SLCHAN, LERROR, "no previous APDU in storage, cannot return any response -- abort.\n");
 			goto out;
 		}
-		if (last_apdu->rsp_len == 0) {
-			apdu->rsp_len = 0;
-			apdu->sw = SS_SW_ERR_CHECKING_WRONG_LENGTH;
-			apdu->le = 0;
-			SS_LOGP(SLCHAN, LERROR, "last command did not return any response -- abort.\n");
-			goto out;
-		}
 
 		/* When more data than available is requested, tell the correct
 		 * length of the available data */
@@ -350,9 +354,10 @@ static int apdu_transact(struct ss_context *ctx, struct ss_apdu *apdu)
 			SS_LOGP(SLCHAN, LDEBUG, "Command %s is APDU CASE %u => lc=%u, le=%u\n", cmd->name, cmd->case_,
 				apdu->lc, apdu->le);
 
-			if (apdu->lc)
+			if (apdu->lc) {
 				SS_LOGP(SLCHAN, LDEBUG, "Rx C-APDU body %s (%u bytes)\n",
 					ss_hexdump(apdu->cmd, apdu->lc), apdu->lc);
+			}
 
 			apdu->sw = 0;
 			rc = cmd->handler(apdu);
@@ -442,10 +447,11 @@ out:
 #ifndef CONFIG_DISABLE_SMS
 	if (ctx->fs_chg_record) {
 		SS_LOGP(SLCHAN, LDEBUG, "file changes since last refresh:\n");
-		if (ctx->fs_chg_filelist[0] != 0x00)
+		if (ctx->fs_chg_filelist[0] != 0x00) {
 			ss_fs_chg_dump(ctx->fs_chg_filelist, 1, SLCHAN, LDEBUG);
-		else
+		} else {
 			SS_LOGP(SLCHAN, LDEBUG, " (none)\n");
+		}
 	}
 #endif
 	SS_LOGP(SPROACT, LDEBUG, "proactive sim: %s\n", ctx->proactive.enabled ? "active" : "inactive");
@@ -523,7 +529,7 @@ size_t ss_transact(struct ss_context *ctx, uint8_t *response_buf, size_t respons
 	/* Process APDU (softsim) */
 	processed_length = apdu_transact(ctx, apdu);
 	if (ss_sw_is_successful(apdu->sw)) {
-		if (processed_length != _request_len) {
+		if (processed_length < 0 || (size_t)processed_length != _request_len) {
 			/* This is not necessarily an error -- on the remote file handling side,
 			 * it's pretty much to be expected. */
 			SS_LOGP(SIFACE, LINFO, "Processed %d bytes, but request was %zu\n", processed_length,
@@ -531,7 +537,7 @@ size_t ss_transact(struct ss_context *ctx, uint8_t *response_buf, size_t respons
 		}
 		/* The case switch should have caught that already; ensure things fail hard
 		 * if we accessed uninitialized memory */
-		assert(processed_length <= _request_len);
+		assert(processed_length >= 0 && (size_t)processed_length <= _request_len);
 	}
 
 	/* Return the actual request length back to the caller. */

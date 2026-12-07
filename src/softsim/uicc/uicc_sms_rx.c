@@ -15,6 +15,7 @@
 #include "uicc_cat.h"
 #include "uicc_sms_rx.h"
 #include "uicc_remote_cmd.h"
+#include "uicc_refresh.h"
 #include "uicc_ins.h"
 #include "uicc_lchan.h"
 #include "apdu.h"
@@ -153,15 +154,18 @@ static int concat_sm(struct ss_uicc_sms_rx_state *state, uint8_t *tp_ud, size_t 
 	/* Refuse messages the part budget cannot hold: every buffered part
 	 * costs heap, so an over-long concatenation from the wire must not be
 	 * collected at all. */
+#if SS_SMS_RX_MAX_PARTS < 255
 	if (msg_parts > SS_SMS_RX_MAX_PARTS) {
 		SS_LOGP(SSMS, LERROR, "message %u reports %u parts, refusing to buffer more than %u.\n", msg_id,
 			msg_parts, SS_SMS_RX_MAX_PARTS);
 		clear_state(state);
 		return SS_SW_ERR_WRONG_PARAM_INCORRECT_DATA;
 	}
+#endif
 
-	/* Clear state when a new message is detected */
-	if (state->msg_id != msg_id) {
+	/* Clear state when a new message is detected. Idle is msg_parts == 0 (a
+	 * latched part count is never 0); the reference number may legally be 0. */
+	if (state->msg_parts == 0 || state->msg_id != msg_id) {
 		SS_LOGP(SSMS, LINFO, "message %u is a new message, clearing state.\n", msg_id);
 		clear_state(state);
 		state->msg_id = msg_id;
@@ -257,6 +261,14 @@ static int concat_sm(struct ss_uicc_sms_rx_state *state, uint8_t *tp_ud, size_t 
 	return 0;
 }
 
+/* The terminal is told about the files a command packet changed once the
+ * packet's response is on its way: the response SMS has been sent. */
+static void refresh_after_response(struct ss_context *ctx, int rc)
+{
+	(void)rc;
+	ss_uicc_refresh_poll(ctx);
+}
+
 /* Process the tp_ud data of a command packet (IEI_CPI) we have received from
  * either a single SM or multiple concatenated delivered SMs. The caller is
  * responsible for confirming the CPI IE was present before calling this.
@@ -268,6 +280,7 @@ static int handle_sm(struct ss_context *ctx, struct ss_sm_hdr *sm_hdr, uint8_t *
 {
 	int rc;
 	struct ss_buf *sms_response = NULL;
+	bool refresh_deferred = false;
 
 	assert(sm_hdr->tp_mti == SMS_MTI_DELIVER);
 
@@ -286,18 +299,20 @@ static int handle_sm(struct ss_context *ctx, struct ss_sm_hdr *sm_hdr, uint8_t *
 		response_hdr.u.sms_submit.tp_dcs = 246;
 		/* UDHI gets set automatically when encode_sm gets its hands on it */
 
-		ss_uicc_sms_tx(ctx, &response_hdr,
-			       /* The response is a single blob with both UDH and UD, which makes
-                * sense there as that's part of what gets integrity protected, but as
-			        * sms_tx needs to fragment it, we're dissecting the message for it */
-			       &sms_response->data[1], sms_response->data[0],
-			       &sms_response->data[1 + sms_response->data[0]],
-			       sms_response->len - 1 - sms_response->data[0],
-			       /* Couldn't do anything else than debug logging */
-			       NULL);
+		refresh_deferred = ss_uicc_sms_tx(ctx, &response_hdr,
+						  /* The response is a single blob with both UDH and UD, which makes
+						   * sense there as that's part of what gets integrity protected, but as
+						   * sms_tx needs to fragment it, we're dissecting the message for it */
+						  &sms_response->data[1], sms_response->data[0],
+						  &sms_response->data[1 + sms_response->data[0]],
+						  sms_response->len - 1 - sms_response->data[0],
+						  refresh_after_response) == 0;
 		SS_LOGP(SSMS, LDEBUG, "Enqueued SMS in response to command\n");
 		ss_buf_free(sms_response);
 	}
+
+	if (!refresh_deferred)
+		ss_uicc_refresh_poll(ctx);
 
 	return rc;
 }
@@ -350,14 +365,14 @@ int ss_uicc_sms_rx(struct ss_context *ctx, struct ss_buf *sms_tpdu, size_t *resp
 		*response_len = 0;
 		goto leave;
 	}
-	assert(sm_hdr_len <= sms_tpdu->len);
+	assert((size_t)sm_hdr_len <= sms_tpdu->len);
 
 	switch (sm_hdr.tp_mti) {
 	case SMS_MTI_DELIVER:
 		tp_ud = sms_tpdu->data + sm_hdr_len;
 		tp_ud_len = sms_tpdu->len - sm_hdr_len;
 		if (sm_hdr.u.sms_deliver.tp_udhi) {
-			if (tp_ud[0] + 1 <= tp_ud_len) {
+			if ((size_t)tp_ud[0] + 1 <= tp_ud_len) {
 				ud_hdr = tp_ud + 1;
 				ud_hdr_len = tp_ud[0];
 
@@ -413,7 +428,7 @@ int ss_uicc_sms_rx(struct ss_context *ctx, struct ss_buf *sms_tpdu, size_t *resp
 		}
 		break;
 	default:
-		SS_LOGP(SSMS, LINFO, "Unspported SMS message type (%u) received -- ignored!\n", sm_hdr.tp_mti & 0x03);
+		SS_LOGP(SSMS, LINFO, "Unsupported SMS message type (%u) received -- ignored!\n", sm_hdr.tp_mti & 0x03);
 		*response_len = 0;
 		break;
 	}

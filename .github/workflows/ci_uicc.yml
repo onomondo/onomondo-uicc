@@ -24,7 +24,7 @@ jobs:
       - name: Setup Python
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
-          python-version: "3.14"
+          python-version: "3.15"
 
       - name: Generate C Structs
         run: |
@@ -43,7 +43,7 @@ jobs:
     strategy:
       matrix:
         flags: ["", "-DCONFIG_EXTERNAL_KEY_LOAD=y", "-DCONFIG_USE_UTILS=y", "-DCONFIG_BUILD_LIB_ONLY=y",
-                "-DCONFIG_DISABLE_SMS=y"]
+                "-DCONFIG_DISABLE_SMS=y", "-DCMAKE_BUILD_TYPE=Release"]
         compiler: [gcc, clang]
 
     steps:
@@ -51,13 +51,13 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
       - name: Install CMake
-        uses: lukka/get-cmake@fffaaafeea488556c2c12dad60690008bc1caacb # v4.4.2
+        uses: lukka/get-cmake@a1a8216777d3cbbf5602c73b9ddd3e98257ecdc4 # v4.5.1
         with:
           cmakeVersion: 3.27.0
           ninjaVersion: 1.11.1
 
       - name: Install Embedded Toolchain
-        uses: carlosperate/arm-none-eabi-gcc-action@98c40e51546516419841748d3210c290df0d2c6c # v1.13.0
+        uses: carlosperate/arm-none-eabi-gcc-action@49f4db4520f840e77ab1e99b24cfac2c540a21b1 # v1.14.1
         if: matrix.compiler == 'gcc'
 
       - name: Install CLANG
@@ -83,3 +83,13 @@ jobs:
 
       - name: Test Project
         run: cd build && ctest --output-on-failure
+
+      - name: Build with -Wextra -Werror, with and without logs
+        if: matrix.compiler == 'gcc'
+        run: |
+          cmake -S . -B build-wextra -DBUILD_TESTING=y -DCONFIG_USE_SYSTEM_HEAP=y ${{ matrix.flags }} "-DCMAKE_C_FLAGS=-Wextra -Werror"
+          cmake --build build-wextra
+          cmake -S . -B build-logless -DBUILD_TESTING=n -DCONFIG_BUILD_LIB_ONLY=y -DCONFIG_USE_SYSTEM_HEAP=y ${{ matrix.flags }} "-DCMAKE_C_FLAGS=-Wextra -Werror"
+          cmake --build build-logless
+        env:
+          CC: ${{ matrix.compiler }}

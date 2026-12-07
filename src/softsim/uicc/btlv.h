@@ -13,6 +13,11 @@
 
 #define SS_BERTLV_MAX_LEN_BYTES 4
 
+/* Deepest nesting decoded: an FCP with expanded security attributes,
+ * '62' > 'AB' > 'A0' > 'A4' > '83' (TS 102 221 Annex E.3.4). Deeper content
+ * counts as undecodable (.padded). */
+#define SS_BERTLV_MAX_DEPTH 5
+
 enum ber_tlv_cls {
 	BER_TLV_UNIV_CLS,
 	BER_TLV_APPL_CLS,
@@ -29,6 +34,7 @@ struct ber_tlv_ie {
 	/* Tag information */
 	enum ber_tlv_cls cls;
 	bool constr;
+	bool padded; /* decoder output only: padding or undecodable bytes inside the value, at any depth */
 	uint16_t tag;
 	uint32_t tag_encoded;
 
@@ -50,6 +56,16 @@ struct ber_tlv_desc {
 	uint32_t tag_encoded;
 };
 
+struct ber_tlv_hdr {
+	enum ber_tlv_cls cls;
+	bool constr;
+	uint16_t tag;
+	uint32_t tag_encoded;
+	const uint8_t *value; /* view into the input buffer */
+	size_t value_len;
+	size_t total_len; /* tag + length + value bytes */
+};
+
 struct ss_list *ss_btlv_decode(const uint8_t *enc, size_t len, const struct ber_tlv_desc *descr);
 void ss_btlv_dump(const struct ss_list *list, uint8_t indent, enum log_subsys log_subsys, enum log_level log_level);
 void ss_btlv_free(struct ss_list *list);
@@ -61,5 +77,4 @@ struct ber_tlv_ie *ss_btlv_get_ie(const struct ss_list *list, uint32_t tag);
 struct ber_tlv_ie *ss_btlv_get_ie_minlen(const struct ss_list *list, uint16_t tag, size_t min_len);
 size_t ss_btlv_encode(uint8_t *enc, size_t len, struct ss_list *list);
 struct ss_buf *ss_btlv_encode_to_ss_buf(struct ss_list *list);
-void ss_btlv_attach_to_constr(struct ber_tlv_ie *ie, struct ss_list *list);
-struct ss_list *ss_btlv_split_off_from_constr(struct ber_tlv_ie *ie);
+int ss_btlv_parse_hdr(struct ber_tlv_hdr *hdr, const uint8_t *enc, size_t len);

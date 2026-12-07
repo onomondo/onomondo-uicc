@@ -8,6 +8,7 @@
 
 #include <stdio.h>
 #include <string.h>
+#include <errno.h>
 #include <onomondo/softsim/log.h>
 #include <onomondo/softsim/mem.h>
 #include <onomondo/softsim/utils.h>
@@ -165,6 +166,66 @@ static void ss_btlv_decode_test_realistic(void)
 	ss_btlv_free(decoded);
 }
 
+/* Padding inside a template marks it, at any depth; padding after it does not. */
+static void ss_btlv_decode_padding_test(void)
+{
+	const struct {
+		const char *hex;
+		bool padded;
+	} cases[] = {
+		{ "6208800100a503c00140", false }, /* no padding */
+		{ "6208800100a503c00140ffff", false }, /* 'FF FF' after the template */
+		{ "620a800100a503c00140ffff", true }, /* 'FF FF' at its end */
+		{ "620a800100a503c001400000", true }, /* '00 00' at its end */
+		{ "620a800100ffffa503c00140", true }, /* 'FF FF' between two objects */
+		{ "620a800100a505c00140ffff", true }, /* 'FF FF' in a nested template */
+		{ "6209800100a504c0014000", true }, /* lone '00' in a nested template: undecodable */
+	};
+	uint8_t encoded[16];
+	size_t len;
+	struct ss_list *decoded;
+	struct ber_tlv_ie *ie;
+	size_t i;
+
+	for (i = 0; i < SS_ARRAY_SIZE(cases); i++) {
+		len = ss_binary_from_hexstr(encoded, sizeof(encoded), cases[i].hex);
+		decoded = ss_btlv_decode(encoded, len, NULL);
+		ie = ss_btlv_get_ie(decoded, TS_102_221_IEI_FCP_TMPL);
+		assert(ie && ie->padded == cases[i].padded);
+		ss_btlv_free(decoded);
+	}
+}
+
+/* SS_BERTLV_MAX_DEPTH levels are decoded; content below them is undecodable. */
+static void ss_btlv_decode_depth_test(void)
+{
+	const struct {
+		size_t templates; /* nested FCP templates ('62') */
+		size_t leaf_len; /* followed by '80 01 2A' (3) or nothing (0) */
+		bool padded;
+	} cases[] = {
+		{ SS_BERTLV_MAX_DEPTH - 1, 3, false }, /* DO on the deepest decoded level */
+		{ SS_BERTLV_MAX_DEPTH, 3, true }, /* DO one level deeper */
+		{ SS_BERTLV_MAX_DEPTH, 0, false }, /* nothing below the deepest level */
+	};
+	uint8_t enc[2 * SS_BERTLV_MAX_DEPTH + 3];
+	struct ss_list *decoded;
+	struct ber_tlv_ie *ie;
+	size_t i, l;
+
+	for (i = 0; i < SS_ARRAY_SIZE(cases); i++) {
+		for (l = 0; l < cases[i].templates; l++) {
+			enc[2 * l] = TS_102_221_IEI_FCP_TMPL;
+			enc[2 * l + 1] = 2 * (cases[i].templates - l - 1) + cases[i].leaf_len;
+		}
+		memcpy(&enc[2 * l], "\x80\x01\x2a", cases[i].leaf_len);
+		decoded = ss_btlv_decode(enc, 2 * l + cases[i].leaf_len, NULL);
+		ie = ss_btlv_get_ie(decoded, TS_102_221_IEI_FCP_TMPL);
+		assert(ie && ie->padded == cases[i].padded);
+		ss_btlv_free(decoded);
+	}
+}
+
 /* Build up a BER-TLV linked list tree and encode it. The encoded result must
  * match a sample that has been taken from a real usim-card. */
 static void ss_btlv_encode_test_realistic(void)
@@ -309,11 +370,118 @@ static void ss_btlv_decode_noise_test(void)
 	ss_btlv_free(decoded);
 }
 
+struct parse_hdr_case {
+	const char *name;
+	const char *hex;
+	int expected_rc;
+	uint32_t expected_tag;
+	size_t len;
+	size_t total_len;
+};
+
+static const struct parse_hdr_case parse_hdr_cases[] = {
+	/* name                         hex                        expected_rc       tag      vlen  total */
+	{ "short length", "82027821", 0, 0x82, 2, 4 },
+	{ "two-byte tag", "5f2001aa", 0, 0x5f20, 1, 4 },
+	{ "three-byte tag", "7f810501aa", 0, 0x7f8105, 1, 5 },
+	{ .name = "empty input", .hex = "", .expected_rc = -EINVAL },
+	{ .name = "tag cut off", .hex = "5f", .expected_rc = -EINVAL },
+	{ .name = "length byte missing", .hex = "82", .expected_rc = -EINVAL },
+	{ .name = "long length cut off", .hex = "828201", .expected_rc = -EINVAL },
+	{ .name = "indefinite length 80", .hex = "8280", .expected_rc = -EINVAL },
+	{ .name = "too many length bytes", .hex = "828500000000010000", .expected_rc = -EINVAL },
+	{ .name = "value longer than buffer", .hex = "82050102", .expected_rc = -EINVAL },
+	{ .name = "huge length, no overflow", .hex = "8284ffffffff00", .expected_rc = -EINVAL },
+};
+
+/* Aborts via assert() on the first failing test case */
+static void ss_btlv_parse_hdr_test(void)
+{
+	size_t i;
+
+	for (i = 0; i < SS_ARRAY_SIZE(parse_hdr_cases); i++) {
+		const struct parse_hdr_case *c = &parse_hdr_cases[i];
+		struct ss_buf *in = ss_buf_from_hexstr((char *)c->hex);
+		struct ber_tlv_hdr hdr;
+		int rc;
+
+		/* name the case up front, assert() itself only prints the failed expression */
+		fprintf(stderr, "TEST: parse_hdr: %s\n", c->name);
+
+		/* call function under test */
+		rc = ss_btlv_parse_hdr(&hdr, in->data, in->len);
+
+		/* check if function result matches the expected rc */
+		assert(rc == c->expected_rc);
+
+		if (rc == 0) {
+			/* correct rc, check tag and length values */
+			assert(hdr.tag_encoded == c->expected_tag);
+			assert(hdr.value_len == c->len);
+			assert(hdr.total_len == c->total_len);
+		}
+
+		ss_buf_free(in);
+	}
+}
+
+/* Accept cases whose value is too long for a hex literal: the input is the
+ * header followed by value_len bytes. */
+struct parse_hdr_long_case {
+	const char *name;
+	const char *hdr_hex;
+	size_t value_len;
+	size_t total_len;
+};
+
+static const struct parse_hdr_long_case parse_hdr_long_cases[] = {
+	{ "zero length", "8200", 0, 2 }, /* short form, lower end */
+	{ "short length 127", "827f", 127, 129 }, /* short form, upper end */
+	{ "81 form, 128", "828180", 128, 131 }, /* first value that needs 81 */
+	{ "81 form, 255", "8281ff", 255, 258 }, /* largest 81 value */
+	{ "82 form, 256", "82820100", 256, 260 }, /* first value that needs 82 */
+};
+
+/* Aborts via assert() on the first failing test case */
+static void ss_btlv_parse_hdr_long_test(void)
+{
+	uint8_t buf[300];
+	size_t i;
+
+	for (i = 0; i < SS_ARRAY_SIZE(parse_hdr_long_cases); i++) {
+		const struct parse_hdr_long_case *c = &parse_hdr_long_cases[i];
+		struct ss_buf *hdr_bin = ss_buf_from_hexstr((char *)c->hdr_hex);
+		size_t len = hdr_bin->len + c->value_len;
+		struct ber_tlv_hdr hdr;
+
+		fprintf(stderr, "TEST: parse_hdr: %s\n", c->name);
+
+		memset(buf, 0xaa, sizeof(buf));
+		memcpy(buf, hdr_bin->data, hdr_bin->len);
+
+		assert(ss_btlv_parse_hdr(&hdr, buf, len) == 0);
+		assert(hdr.tag_encoded == 0x82);
+		assert(hdr.value_len == c->value_len);
+		assert(hdr.total_len == c->total_len);
+		assert(hdr.value == buf + hdr_bin->len);
+
+		/* one byte less and the value no longer fits */
+		if (c->value_len > 0)
+			assert(ss_btlv_parse_hdr(&hdr, buf, len - 1) == -EINVAL);
+
+		ss_buf_free(hdr_bin);
+	}
+}
+
 int main(int argc, char **argv)
 {
 	ss_btlv_decode_test_realistic();
+	ss_btlv_decode_padding_test();
+	ss_btlv_decode_depth_test();
 	ss_btlv_encode_test_realistic();
 	ss_btlv_encode_decode_test();
 	ss_btlv_decode_noise_test();
+	ss_btlv_parse_hdr_test();
+	ss_btlv_parse_hdr_long_test();
 	return 0;
 }

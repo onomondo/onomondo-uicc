@@ -249,7 +249,7 @@ int ss_uicc_pin_cmd_verify_pin(struct ss_apdu *apdu)
 	}
 
 	SS_LOGP(SPIN, LINFO, "valid PIN (%u), VERIFY PIN successful\n", pin->pin_no);
-	apdu->lchan->pin_verfied[pin->pin_no] = true;
+	ss_uicc_lchan_pin_set(apdu->lchan, pin->pin_no);
 	pin->tries = 0;
 	rc = update_pin_context(pin);
 	if (rc < 0)
@@ -486,7 +486,7 @@ bool ss_uicc_pin_verified(enum pin pin_no, const struct ss_lchan *lchan)
 
 	if (pin_no == pin->pin_no) {
 		if (pin->enabled)
-			result = lchan->pin_verfied[pin_no];
+			result = ss_uicc_lchan_pin_bit(lchan, pin_no);
 		else
 			result = true;
 	} else {
@@ -519,7 +519,7 @@ int ss_uicc_pin_update_pst_do(struct ss_buf *pin_stat_templ)
 	}
 
 	uint8_t pins_enabled = 0;
-	int i = 0;
+	size_t i = 0;
 	/* There is only 1 byte allocated to store the bits */
 	assert(SS_ARRAY_SIZE(pins_in_psdo) <= 7);
 	for (i = 0; i < SS_ARRAY_SIZE(pins_in_psdo); ++i) {
@@ -550,7 +550,7 @@ struct ss_buf *ss_uicc_pin_gen_pst_do(void)
 {
 	struct ss_buf *pin_stat_templ;
 	int rc;
-	int i = 0;
+	size_t i = 0;
 
 	pin_stat_templ = ss_buf_alloc(3 + 3 * SS_ARRAY_SIZE(pins_in_psdo));
 	if (!pin_stat_templ)

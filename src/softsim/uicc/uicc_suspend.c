@@ -51,8 +51,9 @@ int ss_uicc_suspend_cmd(struct ss_apdu *apdu)
 		return SS_SW_ERR_CHECKING_WRONG_P1_P2;
 	}
 
-	if (rc != 0)
+	if (rc != 0) {
 		SS_LOGP(SUICC, LERROR, "UICC suspend/resume failed, err: %u!\n", rc);
+	}
 
 	return rc;
 }

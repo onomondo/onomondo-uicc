@@ -133,9 +133,10 @@ static int validate_fcp(struct ss_list *fcp_decoded_envelope)
 		}
 	}
 
+	/* TS 102 222 V17.1.0 Tables 3 and 4: the file ID is exactly 2 bytes; every FID reader relies on it. */
 	fcp_ie = ss_btlv_get_ie_minlen(fcp_decoded_envelope, TS_102_221_IEI_FCP_FILE_ID, 2);
-	if (!fcp_ie) {
-		SS_LOGP(SADMIN, LERROR, "invalid FCP: no file identifier (%02X)\n", TS_102_221_IEI_FCP_FILE_ID);
+	if (!fcp_ie || fcp_ie->value->len != 2) {
+		SS_LOGP(SADMIN, LERROR, "invalid FCP: no 2-byte file identifier (%02X)\n", TS_102_221_IEI_FCP_FILE_ID);
 		rc = -EINVAL;
 	}
 
@@ -176,7 +177,7 @@ static int validate_fcp(struct ss_list *fcp_decoded_envelope)
 		case SS_FCP_LINEAR_FIXED:
 			break;
 		default:
-			SS_LOGP(SADMIN, LERROR, "invalid FCP: unsupported file struture (%u)\n", file_descr.structure);
+			SS_LOGP(SADMIN, LERROR, "invalid FCP: unsupported file structure (%u)\n", file_descr.structure);
 			rc = -EINVAL;
 		}
 
@@ -251,8 +252,8 @@ int ss_uicc_admin_cmd_create_file(struct ss_apdu *apdu)
 
 	/* Extract fid */
 	fcp_tmpl_ie = ss_btlv_get_ie(fcp_decoded, TS_102_221_IEI_FCP_TMPL);
-	if (!fcp_tmpl_ie) {
-		SS_LOGP(SADMIN, LERROR, "missing FCP template -- cannot create file\n");
+	if (!fcp_tmpl_ie || fcp_tmpl_ie->padded) {
+		SS_LOGP(SADMIN, LERROR, "missing or padded FCP template -- cannot create file\n");
 		goto err_inval;
 	}
 
@@ -313,7 +314,7 @@ int ss_uicc_admin_cmd_create_file(struct ss_apdu *apdu)
 	 * reloaded and properly parsed. */
 	rc = ss_fs_select(&apdu->lchan->fs_path, fid);
 	if (rc < 0) {
-		ss_storage_delete(&apdu->lchan->fs_path);
+		ss_fs_delete_child(&apdu->lchan->fs_path, fid);
 		return SS_SW_ERR_EXEC_MEMORY_PROBLEM;
 	}
 
@@ -404,20 +405,15 @@ int ss_uicc_admin_cmd_activate_file(struct ss_apdu *apdu)
 	if (!ss_access_check_command(apdu, SS_ACCESS_INTENTION_EFDF_ACTIVATE_FILE))
 		return SS_SW_ERR_CMD_NOT_ALLOWED_NO_INFO;
 
-	struct ber_tlv_ie *fcp_decoded_lifecycle;
+	struct ss_buf lcsi;
 	struct ss_file *selected_file = ss_get_file_from_path(&apdu->lchan->fs_path);
-	fcp_decoded_lifecycle = ss_btlv_get_ie_minlen(selected_file->fcp_decoded, TS_102_221_IEI_FCP_LIFE_CYCLE_ST, 1);
-	if (!fcp_decoded_lifecycle) {
+	rc = ss_fcp_get_tag_min_len(selected_file->fci, TS_102_221_IEI_FCP_LIFE_CYCLE_ST, 1, &lcsi);
+	if (rc < 0) {
 		SS_LOGP(SADMIN, LERROR, "missing lifecycle status IE -- cannot activate file\n");
 		/* TS 102 221 §10.2.2 - Status words of the commands */
 		return SS_SW_ERR_EXEC_NO_INFO_NV_UNCHANGED;
 	}
-	fcp_decoded_lifecycle->value->data[0] = 0x05;
-
-	/* Store encoded FCP again */
-	rc = ss_fcp_reencode(selected_file);
-	if (rc < 0)
-		return SS_SW_ERR_EXEC_MEMORY_PROBLEM;
+	lcsi.data[0] = 0x05;
 
 	rc = ss_storage_update_def(&apdu->lchan->fs_path);
 	if (rc < 0)

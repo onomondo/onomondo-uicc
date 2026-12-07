@@ -30,6 +30,8 @@
 
 #ifndef CONFIG_EXTERNAL_CRYPTO_IMPL
 
+/* Decrypt and CMAC serve OTA only; Milenage keeps encrypt. */
+#ifndef CONFIG_DISABLE_SMS
 /*! Perform an in-place AES decryption with the common settings of OTA
  *  (CBC mode, zero IV).
  *  \param[inout] buffer user provided memory with plaintext to decrypt.
@@ -41,8 +43,8 @@ void ss_utils_aes_decrypt(uint8_t *buffer, size_t buffer_len, const uint8_t *key
 	void *aes_ctx;
 	uint8_t cbc[AES_BLOCKSIZE] = { 0 }; /* IV, all zero */
 	uint8_t next_cbc[AES_BLOCKSIZE];
-	int i;
-	int j;
+	size_t i;
+	size_t j;
 
 #ifdef CONFIG_EXTERNAL_KEY_LOAD
 	COPY_EXTERNAL_KEY_TO_LOCAL_VAR()
@@ -67,6 +69,7 @@ void ss_utils_aes_decrypt(uint8_t *buffer, size_t buffer_len, const uint8_t *key
 	MEMZERO_EXTERNAL_KEY();
 #endif // CONFIG_EXTERNAL_KEY_LOAD
 }
+#endif // CONFIG_DISABLE_SMS
 
 /*! Perform an in-place AES encryption with the common settings of OTA
  *  (CBC mode, zero IV).
@@ -78,8 +81,8 @@ void ss_utils_aes_encrypt(uint8_t *buffer, size_t buffer_len, const uint8_t *key
 {
 	void *aes_ctx;
 	uint8_t cbc[AES_BLOCKSIZE] = { 0 }; /* IV, all zero */
-	int i;
-	int j;
+	size_t i;
+	size_t j;
 
 #ifdef CONFIG_EXTERNAL_KEY_LOAD
 	COPY_EXTERNAL_KEY_TO_LOCAL_VAR()
@@ -104,6 +107,7 @@ void ss_utils_aes_encrypt(uint8_t *buffer, size_t buffer_len, const uint8_t *key
 }
 #endif // CONFIG_EXTERNAL_CRYPTO_IMPL
 
+#ifndef CONFIG_DISABLE_SMS
 /* Shift a whole block to the left by one bit position.
  * (See also RFC 4493, appendix A) */
 static void leftshift_onebit(uint8_t *input, uint8_t *output)
@@ -175,9 +179,9 @@ void ss_utils_aes_cc_setup(struct utils_aes_cc_ctx *cc, const uint8_t *key, size
 void ss_utils_aes_cc_feed(struct utils_aes_cc_ctx *cc, const uint8_t *data, size_t data_len, bool last)
 {
 	/*! Calculation of the cryptographic checksum (CC) using AES.
-	 *  (See also see also RFC 4493, section 2.2 and utils_3des.c */
+	 *  (See also RFC 4493, section 2.2) */
 
-	int j;
+	size_t j;
 	uint8_t padd;
 	bool padded = false;
 
@@ -232,3 +236,4 @@ void ss_utils_aes_cc_cleanup(struct utils_aes_cc_ctx *cc)
 	ss_memzero(&cc->K1, sizeof(cc->K1));
 	ss_memzero(&cc->K2, sizeof(cc->K2));
 }
+#endif // CONFIG_DISABLE_SMS

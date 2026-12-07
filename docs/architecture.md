@@ -8,7 +8,7 @@ The code view, for people changing this library.
 |---|---|---|
 | `uicc` | [`src/softsim/uicc/`](../src/softsim/uicc) | The card: APDU codec + dispatch, filesystem, PIN, authentication glue, CAT, OTA |
 | `milenage` | [`src/softsim/milenage/`](../src/softsim/milenage) | 3GPP AKA f1–f5*, plus the USIM-side SQN check (`milenage_usim.c`) |
-| `crypto` | [`src/softsim/crypto/`](../src/softsim/crypto) | Vendored AES and DES primitives (hostap/wpa_supplicant) |
+| `crypto` | [`src/softsim/crypto/`](../src/softsim/crypto) | Vendored AES primitives (hostap/wpa_supplicant) |
 | `storage` | [`src/softsim/`](../src/softsim) | Persistence backend: `storage.c` *or* `storage_compact.c`, plus the default POSIX port `fs.c` when applicable |
 | `utils` (`CONFIG_USE_UTILS`) | [`utils/`](../utils) | Profile decoding and provisioning — off the spec path |
 | `softsim` (exe, skipped by `CONFIG_BUILD_LIB_ONLY`) | [`src/softsim/main.c`](../src/softsim/main.c) | vsmartcard/VPCD TCP host (port `0x8C7B`), demo only |
@@ -22,9 +22,6 @@ Static archives with no declared interdependencies — link order matters:
   filesystem (select, records, EF.ARR lookup); [`src/softsim/fs.c`](../src/softsim/fs.c)
   is the default POSIX implementation of the `ss_f*` **host port** declared in
   [`fs.h`](../include/onomondo/softsim/fs.h).
-- Two `crypto.h`: [`include/onomondo/softsim/crypto.h`](../include/onomondo/softsim/crypto.h)
-  is the library's crypto contract; [`src/softsim/crypto/crypto.h`](../src/softsim/crypto/crypto.h)
-  is the verbatim hostap wrapper header.
 - `softsim` the *executable* is `main.c`; the *API implementation* is
   [`src/softsim/uicc/softsim.c`](../src/softsim/uicc/softsim.c), inside lib `uicc`.
 
@@ -35,7 +32,7 @@ One [`struct ss_context`](../src/softsim/uicc/context.h) per card:
 ```
 ss_context
 ├── lchan: ss_lchan                the one and only logical channel (uicc_lchan.h)
-│   ├── pin_verfied[256]           indexed by key reference; the typo is the field name.
+│   ├── pin_verified[32]           bitmap indexed by key reference.
 │   │                              Read only through uicc_pin.c; setup_ctx_from_tar is
 │   │                              the one sanctioned direct writer.
 │   ├── fs_path                    selected path as a list of ss_file, MF first
@@ -110,7 +107,7 @@ recorded there surface later as a REFRESH proactive command
 ## Testing
 
 **Golden transcripts.** Most suites run a plain-C `main()`, redirect stdout, and
-`cmake -E compare_files --ignore-eol` against a committed `.ok` file. Consequence:
+compare it with `diff` against a committed `.ok` file. Consequence:
 changing log output breaks goldens; the fix is regenerate, review the diff, commit.
 `BUILD_TESTING` changes the build: it adds `log.c` to lib `uicc` and defines
 `CONFIG_USE_LOGS` ([`src/softsim/uicc/CMakeLists.txt`](../src/softsim/uicc/CMakeLists.txt))
@@ -120,12 +117,12 @@ Tests never build when the repo is consumed via `add_subdirectory` (project-name
 | Suite(s) | Covers |
 |---|---|
 | `init`, `app_transact` | End-to-end APDU transcripts (modem boot; extended-length encodings) |
-| `apdu`, `fcp`, `btlv`, `ctlv`, `tlv8`, `sms` | Wire-format codecs |
-| `access` | Access rules, incl. a guard against an `-DNDEBUG` bootstrap-bypass regression |
+| `apdu`, `fcp`, `btlv`, `ctlv`, `sms` | Wire-format codecs |
+| `access` | Access rules: AM/SC evaluation of raw EF.ARR rules, rejection of malformed records at load, and a guard against an `-DNDEBUG` bootstrap-bypass regression |
 | `pin`, `read_binary` | Command behavior over the real APDU path |
 | `ota`, `envelope` | OTA padding counts; end-to-end ENVELOPE → remote command |
-| `aes`, `des` | Crypto vectors |
-| `opt_out` | Only with `CONFIG_DISABLE_SMS`: CAT alive, SMS-PP DOWNLOAD answered `6F00` per TS 31.111 clause 7.1.1.1; `des`, `envelope`, `ota` and `sms` are skipped there |
+| `aes` | Crypto vectors |
+| `opt_out` | Only with `CONFIG_DISABLE_SMS`: CAT alive, SMS-PP DOWNLOAD answered `6F00` per TS 31.111 clause 7.1.1.1; `aes`, `envelope`, `ota` and `sms` are skipped there |
 | `utils`, `storage`, `list` | Helpers, storage-path edge cases, intrusive list |
 | `suspend` | Only with `CONFIG_USE_EXPERIMENTAL_SUSPEND_COMMAND=y` |
 | `key_scrub` | Linux-only; wraps `free()` to prove K/OPc never reach the allocator in the clear |

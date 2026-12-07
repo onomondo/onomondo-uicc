@@ -9,12 +9,13 @@
 #include <string.h>
 #include <stdbool.h>
 #include <errno.h>
-#include <assert.h>
 #include <onomondo/softsim/utils.h>
 #include <onomondo/softsim/file.h>
 #include <onomondo/softsim/list.h>
 #include <onomondo/softsim/log.h>
 #include "fs_chg.h"
+#include "btlv.h"
+#include "fcp.h"
 
 struct ss_file_blacklist {
 	size_t path_len;
@@ -24,7 +25,7 @@ struct ss_file_blacklist {
 /* Some files serve special internal purposes even though they have 16 bit file
  * identifiers. We don't want the terminal to be notified about file changes
  * in those files even when there is a file change */
-const static struct ss_file_blacklist blacklist[] = {
+static const struct ss_file_blacklist blacklist[] = {
 	{ .path_len = 4, .path = "\x3F\x00\xA0\x01" },
 	{ .path_len = 4, .path = "\x3F\x00\xA0\x02" },
 	{ .path_len = 4, .path = "\x3F\x00\xA0\x03" },
@@ -57,26 +58,26 @@ static int pack_path(uint8_t result[SS_FS_CHG_PATH_MAXLEN], const struct ss_list
 
 	memset(result, 0, SS_FS_CHG_PATH_MAXLEN);
 
-	/* A FID consists of two bytes, so we expect a buffer size that is
-	 * divisible by 2 */
-	assert(SS_FS_CHG_PATH_MAXLEN % 2 == 0);
-
 	SS_LIST_FOR_EACH(path, path_cursor, struct ss_file, list) {
 		/* Exclude internal files */
 		if (path_cursor->fid > 0xFFFF)
 			return -EINVAL;
 
-		/* Record path */
-		if (result_ptr - result > SS_FS_CHG_PATH_MAXLEN)
+		uint16_t fid = path_cursor->fid;
+
+		/* The ADF (the DF with a DF name) is listed as '7FFF' */
+		struct ss_buf df_name;
+		if (ss_fcp_get_tag_min_len(path_cursor->fci, TS_102_221_IEI_FCP_DF_NAME, 0, &df_name) == 0)
+			fid = 0x7FFF;
+
+		/* Record path, leaving room for the terminator */
+		if (result_ptr - result + 4 > SS_FS_CHG_PATH_MAXLEN)
 			return -EINVAL;
-		*result_ptr = (path_cursor->fid >> 8) & 0xff;
+		*result_ptr = (fid >> 8) & 0xff;
 		result_ptr++;
-		*result_ptr = path_cursor->fid & 0xff;
+		*result_ptr = fid & 0xff;
 		result_ptr++;
 	}
-
-	if (result_ptr - result + 2 > SS_FS_CHG_PATH_MAXLEN)
-		return -EINVAL;
 
 	/* Append 0x3f00 at the end of the path. This ending serves as a
 	 * termination and delimeter symbol */
@@ -116,29 +117,26 @@ void ss_fs_chg_dump(const uint8_t filelist[SS_FS_CHG_BUF_SIZE], uint8_t indent, 
 		files++;
 		fid |= *files;
 		files++;
-		if ((fid & 0xFF00) != 0x3F00) {
-			SS_LOGP(subsys, level, "Filelist invalid, path does not begin with 0x3FXX (MF)\n");
+		if (fid != 0x3F00) {
+			SS_LOGP(subsys, level, "Filelist invalid, path does not begin with 0x3F00 (MF)\n");
 			return;
 		}
 
 		do {
+			if (files - filelist + 2 > SS_FS_CHG_BUF_SIZE ||
+			    sizeof(path_prn) - (path_prn_ptr - path_prn) < 6) {
+				SS_LOGP(subsys, level, "Filelist invalid, end of path not detected!\n");
+				return;
+			}
 			snprintf(path_prn_ptr, sizeof(path_prn) - (path_prn_ptr - path_prn), "/%04x", fid);
 			path_prn_ptr += 5;
 
 			fid = *files << 8;
 			files++;
-			if (files - filelist > SS_FS_CHG_BUF_SIZE) {
-				SS_LOGP(subsys, level, "Filelist invalid, end of path not detected!");
-				return;
-			}
 			fid |= *files;
 			files++;
-			if (files - filelist > SS_FS_CHG_BUF_SIZE) {
-				SS_LOGP(subsys, level, "Filelist invalid, end of path not detected!");
-				return;
-			}
 
-		} while ((fid & 0xFF00) != 0x3F00);
+		} while (fid != 0x3F00);
 
 		SS_LOGP(subsys, level, "%s%s\n", indent_str, path_prn);
 
@@ -184,26 +182,24 @@ int ss_fs_chg_add(uint8_t filelist[SS_FS_CHG_BUF_SIZE], const struct ss_list *pa
 		files++;
 		fid |= *files;
 		files++;
-		if ((fid & 0xFF00) != 0x3F00)
+		if (fid != 0x3F00)
 			return -EINVAL;
 
 		do {
+			if (files - filelist + 2 > SS_FS_CHG_BUF_SIZE)
+				return -EINVAL;
 			fid = *files << 8;
 			files++;
-			if (files - filelist > SS_FS_CHG_BUF_SIZE)
-				return -EINVAL;
 			fid |= *files;
 			files++;
-			if (files - filelist > SS_FS_CHG_BUF_SIZE)
-				return -EINVAL;
-		} while ((fid & 0xFF00) != 0x3F00);
+		} while (fid != 0x3F00);
 		files -= 2;
 	}
 
 	/* Check if there is still enough memory to store the new entry, inform
 	 * the caller when we are out of memory */
 	bytes_free = SS_FS_CHG_BUF_SIZE - (files - filelist);
-	if (bytes_free < path_packed_len)
+	if (bytes_free < (size_t)path_packed_len)
 		return -ENOMEM;
 
 	/* Store path in list and increment number of files, but only if the
@@ -240,18 +236,16 @@ int ss_fs_chg_len(const uint8_t filelist[SS_FS_CHG_BUF_SIZE])
 		files++;
 		fid |= *files;
 		files++;
-		if ((fid & 0xFF00) != 0x3F00)
+		if (fid != 0x3F00)
 			return -EINVAL;
 
 		do {
+			if (files - filelist + 2 > SS_FS_CHG_BUF_SIZE)
+				return -EINVAL;
 			fid = *files << 8;
 			files++;
-			if (files - filelist > SS_FS_CHG_BUF_SIZE)
-				return -EINVAL;
 			fid |= *files;
 			files++;
-			if (files - filelist > SS_FS_CHG_BUF_SIZE)
-				return -EINVAL;
 		} while (fid != 0x3F00);
 		files -= 2;
 	}

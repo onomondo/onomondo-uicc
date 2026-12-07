@@ -96,9 +96,7 @@ int ss_uicc_cat_cmd_term_profile(struct ss_apdu *apdu)
 	if (apdu->lc <= sizeof(apdu->ctx->proactive.term_profile)) {
 		term_profile_len = apdu->lc;
 	} else {
-		/* Note: the buffer size is chosen large enough, so that this
-		 * error should never occur. */
-		SS_LOGP(SPROACT, LERROR, "transmitted TERMINAL PROFILE too large for internal buffer\n");
+		/* Drop the RFU bytes past the ones ETSI defines */
 		term_profile_len = sizeof(apdu->ctx->proactive.term_profile);
 	}
 	memcpy(apdu->ctx->proactive.term_profile, apdu->cmd, term_profile_len);
@@ -171,6 +169,14 @@ int ss_uicc_cat_cmd_term_resp(struct ss_apdu *apdu)
 		return SS_SW_ERR_WRONG_PARAM_FUNCTION_NOT_SUPPORTED;
 
 	term_resp_cb callback = apdu->ctx->proactive.term_resp_cb;
+
+	/* No command pending, or the pending one not fetched yet: a late
+	 * response to a command given up on, see ss_proactive_poll() */
+	if (!callback || apdu->ctx->proactive.data_len) {
+		SS_LOGP(SPROACT, LINFO, "TERMINAL RESPONSE without a fetched command, ignored\n");
+		return 0;
+	}
+
 	ss_proactive_reset(apdu->ctx);
 	callback(apdu->ctx, apdu->cmd, apdu->lc);
 
