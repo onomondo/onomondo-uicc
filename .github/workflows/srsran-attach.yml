@@ -1,0 +1,55 @@
+name: srsRAN Attach
+
+on:
+  push:
+    branches:
+      - master
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  srsran-attach:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 15
+
+    steps:
+      - name: Checkout Project
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Checkout srsRAN 4G
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: srsran/srsRAN_4G
+          ref: a5ed6e78f10974a8dce820e8d60a6edf1f062c70 # release_26_10
+          path: srsRAN_4G
+
+      - name: Install CMake
+        uses: lukka/get-cmake@a1a8216777d3cbbf5602c73b9ddd3e98257ecdc4 # v4.5.1
+        with:
+          cmakeVersion: 3.27.0
+          ninjaVersion: 1.11.1
+
+      - name: Install Dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libfftw3-dev libmbedtls-dev libboost-program-options-dev libconfig++-dev libsctp-dev \
+            libzmq3-dev libpcsclite-dev pcscd pcsc-tools vsmartcard-vpcd
+
+      - name: Build softsim and srsRAN 4G
+        run: |
+          cmake -S . -B build -G Ninja -DBUILD_TESTING=y -DCONFIG_USE_SYSTEM_HEAP=y -DCONFIG_ENABLE_SANITIZE=y
+          cmake --build build --target softsim
+          # Estimated FFT plans: measuring them takes minutes on a cold start
+          sed -i s/FFTW_MEASURE/FFTW_ESTIMATE/ srsRAN_4G/lib/src/phy/dft/dft_fftw.c
+          cmake -S srsRAN_4G -B srsRAN_4G/build -G Ninja -DENABLE_WERROR=OFF -DENABLE_RF_PLUGINS=OFF
+          cmake --build srsRAN_4G/build --target srsepc srsenb srsue
+
+      - name: Attach srsUE with softsim as its USIM
+        run: sudo tests/srsran_attach.sh build/src/softsim/softsim srsRAN_4G
