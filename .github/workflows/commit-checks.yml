@@ -14,14 +14,14 @@ jobs:
 
     steps:
       - name: Checkout PR
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
 
       # No commitlint config in the repo: the action falls back to config-conventional.
       - name: Lint commit messages
         if: always()
-        uses: wagoid/commitlint-github-action@b948419dd99f3fd78a6548d48f94e3df7f6bf3ed # v6
+        uses: wagoid/commitlint-github-action@b948419dd99f3fd78a6548d48f94e3df7f6bf3ed # v6.2.1
 
       # Bots (renovate, release-please) do not sign off their commits.
       - name: Check Signed-off-by
