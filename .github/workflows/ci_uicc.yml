@@ -56,10 +56,6 @@ jobs:
           cmakeVersion: 3.27.0
           ninjaVersion: 1.11.1
 
-      - name: Install Embedded Toolchain
-        uses: carlosperate/arm-none-eabi-gcc-action@49f4db4520f840e77ab1e99b24cfac2c540a21b1 # v1.14.1
-        if: matrix.compiler == 'gcc'
-
       - name: Install CLANG
         run: |
           sudo apt-get update
@@ -93,3 +89,33 @@ jobs:
           cmake --build build-logless
         env:
           CC: ${{ matrix.compiler }}
+
+  cross-compile:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 15
+
+    steps:
+      - name: Checkout Project
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Install CMake
+        uses: lukka/get-cmake@a1a8216777d3cbbf5602c73b9ddd3e98257ecdc4 # v4.5.1
+        with:
+          cmakeVersion: 3.27.0
+          ninjaVersion: 1.11.1
+
+      - name: Install Embedded Toolchain
+        uses: carlosperate/arm-none-eabi-gcc-action@49f4db4520f840e77ab1e99b24cfac2c540a21b1 # v1.14.1
+
+      # The options the nrf-softsim and softsim-quecopen-unisoc-lte ports build with
+      - name: Configure and Build Project
+        run: |
+          build() {
+            cmake -S . -B "$1" -G Ninja -DCMAKE_C_COMPILER=arm-none-eabi-gcc -DCMAKE_TRY_COMPILE_TARGET_TYPE=STATIC_LIBRARY \
+              "-DCMAKE_C_FLAGS=-mcpu=cortex-m33 -Os -Wextra -Werror" -DCONFIG_BUILD_LIB_ONLY=y -DCONFIG_NO_DEFAULT_IMPL=y \
+              -DCONFIG_USE_EXPERIMENTAL_SUSPEND_COMMAND=y "${@:2}"
+            cmake --build "$1"
+            find "$1" -name '*.a' -exec arm-none-eabi-size -t {} +
+          }
+          build build-nrf91 -DCONFIG_COMPACT_STORAGE=y -DCONFIG_EXTERNAL_CRYPTO_IMPL=y
+          build build-quecopen -DCONFIG_USE_UTILS=y -DCONFIG_USE_LOGS=y
