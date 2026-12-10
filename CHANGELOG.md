@@ -1,5 +1,18 @@
 # Changelog
 
+## [2.5.2](https://github.com/onomondo/onomondo-uicc/compare/v2.5.1...v2.5.2) (2026-12-10)
+
+
+### Bug Fixes
+
+* bound fs_chg list walks ([#238](https://github.com/onomondo/onomondo-uicc/issues/238)) ([f022f96](https://github.com/onomondo/onomondo-uicc/commit/f022f96b5e93a7fcd3950ba0c8487c4d03daeea7))
+* bound fs_chg path packing ([#180](https://github.com/onomondo/onomondo-uicc/issues/180)) ([51ba6bf](https://github.com/onomondo/onomondo-uicc/commit/51ba6bf34b79e45e5ca405a198e73e6b585e0477))
+* build the library cleanly with gcc -Wextra ([#241](https://github.com/onomondo/onomondo-uicc/issues/241)) ([14afc6e](https://github.com/onomondo/onomondo-uicc/commit/14afc6e8ed3f3ae24488d098e3850b3721f71452))
+* exact fs_chg path terminator ([#181](https://github.com/onomondo/onomondo-uicc/issues/181)) ([dae22a5](https://github.com/onomondo/onomondo-uicc/commit/dae22a55c364b5ed5d26faf1630338d6c0186bd8))
+* hold a response only until its GET RESPONSE ([#217](https://github.com/onomondo/onomondo-uicc/issues/217)) ([6b5edaf](https://github.com/onomondo/onomondo-uicc/commit/6b5edaf5acd186a23daf579f3ae890a1ed048e8d))
+* set EF.AD MNC length to 2 in the template ([#245](https://github.com/onomondo/onomondo-uicc/issues/245)) ([7c44de7](https://github.com/onomondo/onomondo-uicc/commit/7c44de7f79fecfeff150bcbf11c54a302c8cf652))
+* **suspend:** reject RESUME when the UICC is not suspended ([#253](https://github.com/onomondo/onomondo-uicc/issues/253)) ([47946a5](https://github.com/onomondo/onomondo-uicc/commit/47946a564b02cac8091141be78c2c89ede0c6e05))
+
 ## [2.5.1](https://github.com/onomondo/onomondo-uicc/compare/v2.5.0...v2.5.1) (2026-11-25)
 
 
