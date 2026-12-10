@@ -86,6 +86,9 @@ static int ss_uicc_resume(struct ss_apdu *apdu)
 	if (apdu->lc != 8)
 		return SS_SW_ERR_CHECKING_WRONG_LENGTH;
 
+	if (!apdu->ctx->is_suspended)
+		return SS_SW_ERR_CMD_NOT_ALLOWED_CONDITONS_NOT_SATISFIED;
+
 	/* Compare the token supplied by the terminal to our static token.
 	 * In production, a token persisted to non-volatile storage should be
 	 * validated here. Clear the suspended state only after we have verified

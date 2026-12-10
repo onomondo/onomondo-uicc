@@ -124,6 +124,7 @@ int main(void)
 	/* Try resume again (not suspended) -> expect 6985 */
 	sw = transact_hex_apdu(ctx, resume_hex, resp, sizeof(resp), &resp_len);
 	printf("RESUME NOT SUSPENDED: %04x %zu\n", sw, resp_len);
+	assert(sw == 0x6985);
 
 	/* Additional RESUME malformed length checks: Lc != 8 */
 	const char *resume_bad_lc_7 = "80760100076f6e6f6d6f6e6d"; /* Lc=7 */
