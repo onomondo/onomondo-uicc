@@ -582,6 +582,10 @@ static void status_interleaved_test(void)
 	sw = transact_hex(ctx, "80f2000c00", resp, &resp_len);
 	printf("STATUS with the REFRESH fetched: %04x\n", sw);
 	assert(sw == 0x9000);
+	/* Nothing left to fetch: answered without data. The card must cope (TS 102 223, 6.3 NOTE 2) */
+	sw = transact_hex(ctx, "8012000000", resp, &resp_len);
+	printf("FETCH with nothing pending: %04x\n", sw);
+	assert(sw == 0x9000 && resp_len == 2);
 	sw = transact_hex(ctx, TR_REFRESH_OK, resp, &resp_len);
 	assert(sw == 0x9000);
 	sw = poll_and_status(ctx, resp, &resp_len);
@@ -795,6 +799,81 @@ static void reset_while_fetched_test(void)
 	ss_free_ctx(ctx);
 }
 
+/* RFM with the PoR by SMS, then a poll: the REFRESH task takes its snapshot and waits behind the SMS */
+static struct ss_context *snapshot_behind_por(void)
+{
+	struct ss_context *ctx = new_ctx_with_profile();
+	uint8_t resp[300];
+	size_t resp_len;
+	uint16_t sw;
+
+	sw = envelope_rfm(ctx, RFM_FPLMN, 0x21, resp, &resp_len);
+	assert(sw == 0x9129);
+	sw = poll_and_status(ctx, resp, &resp_len);
+	assert(sw == 0x9129);
+	assert(ctx->proactive.refresh_state.state == SS_REFRESH_PENDING && ctx->proactive.refresh_state.filelist);
+	return ctx;
+}
+
+/* The snapshot waits, its REFRESH busy, while the PoR SMS is queued and while it is fetched, and goes out on the
+ * SMS's TERMINAL RESPONSE. A reset or free in that window, or with the REFRESH queued, leaves nothing behind. */
+static void deferred_snapshot_test(void)
+{
+	struct ss_context *ctx = snapshot_behind_por();
+	const uint8_t *snapshot = ctx->proactive.refresh_state.filelist;
+	uint8_t resp[300];
+	size_t resp_len;
+	uint16_t sw;
+
+	fetch_quiet(ctx, 0x9129, resp, &resp_len);
+	assert(resp[5] == 0x13);
+	sw = poll_and_status(ctx, resp, &resp_len);
+	printf("STATUS with the PoR SMS fetched and the snapshot waiting: %04x\n", sw);
+	assert(sw == 0x9000 && !ctx->proactive.data && ctx->proactive.refresh_state.filelist == snapshot);
+	sw = transact_hex(ctx, TR_SEND_SM_OK, resp, &resp_len);
+	printf("TERMINAL RESPONSE (PoR SMS): %04x\n", sw);
+	assert(sw == 0x9114);
+	fetch(ctx, sw, resp, &resp_len);
+	assert_fetched(resp, resp_len, FETCHED_FPLMN);
+	sw = transact_hex(ctx, TR_REFRESH_OK, resp, &resp_len);
+	assert(sw == 0x9000 && !ctx->proactive.data && !ctx->proactive.refresh_state.filelist);
+	ss_free_ctx(ctx);
+
+	ctx = snapshot_behind_por();
+	ss_reset(ctx);
+	sw = transact_hex(ctx, TERMINAL_PROFILE, resp, &resp_len);
+	assert(sw == 0x9000);
+	sw = poll_and_status(ctx, resp, &resp_len);
+	printf("STATUS after a reset with the snapshot waiting: %04x\n", sw);
+	assert(sw == 0x9000);
+	ss_free_ctx(ctx);
+
+	ss_free_ctx(snapshot_behind_por());
+
+	ctx = new_ctx_with_profile();
+	sw = envelope_rfm(ctx, RFM_FPLMN, 0x01, resp, &resp_len);
+	assert(sw == 0x9114 && ctx->proactive.data && ctx->proactive.refresh_state.filelist);
+	ss_free_ctx(ctx);
+}
+
+/* A change list the card cannot walk is given up on in the poll, and its snapshot with it */
+static void corrupt_list_test(void)
+{
+	struct ss_context *ctx = new_ctx_with_profile();
+	uint8_t resp[300];
+	size_t resp_len;
+	uint16_t sw;
+
+	/* One path that does not start at the MF */
+	ss_binary_from_hexstr(ctx->fs_chg_filelist, SS_FS_CHG_BUF_SIZE, "017fff6f7b3f00");
+	sw = poll_and_status(ctx, resp, &resp_len);
+	printf("STATUS after a corrupt change list: %04x\n", sw);
+	assert(sw == 0x9000);
+	assert(ctx->proactive.refresh_state.state == SS_REFRESH_READY && !ctx->proactive.refresh_state.filelist);
+
+	ss_free_ctx(ctx);
+}
+
 /* One script writing a file twice lists it once, an MF-level file as
  * '3F00 2FXX'; a changed EF.IMSI turns the whole lot into a UICC Reset. */
 static void many_files_test(void)
@@ -880,6 +959,7 @@ static void settle(struct ss_context *ctx)
 	assert(ctx->proactive.refresh_state.retry_counter == 0);
 	assert(ctx->fs_chg_filelist[0] == 0);
 	assert(ss_proactive_rts(ctx));
+	assert(!ctx->proactive.data && !ctx->proactive.refresh_state.filelist);
 
 	sw = envelope_rfm(ctx, RFM_FPLMN, 0x01, resp, &resp_len);
 	assert(sw == 0x9114);
@@ -967,6 +1047,8 @@ int main(void)
 	no_refresh_support_test();
 	t0_path_test();
 	reset_while_fetched_test();
+	deferred_snapshot_test();
+	corrupt_list_test();
 	many_files_test();
 	nested_envelope_test();
 	soak_test(1);
