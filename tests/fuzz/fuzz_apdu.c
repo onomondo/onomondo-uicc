@@ -37,6 +37,8 @@
 /* Both entry points reject response_buf_len < sizeof(apdu->rsp) + sizeof(apdu->sw), i.e. 258. */
 #define RESP_LEN 512
 
+extern uint32_t ss_log_mask;
+
 static char storage_dir[] = "/tmp/ss_fuzz_XXXXXX";
 
 /* Stage a private copy of the EF tree so the fuzzer never writes into the
@@ -48,6 +50,8 @@ int LLVMFuzzerInitialize(int *argc, char ***argv)
 
 	(void)argc;
 	(void)argv;
+
+	ss_log_mask = 0;
 
 	if (!mkdtemp(storage_dir)) {
 		perror("mkdtemp");
