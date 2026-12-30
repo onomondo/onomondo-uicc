@@ -4,12 +4,20 @@
 # Enable testing for current directory and below.
 enable_testing()
 
+# CONFIG_COMPACT_STORAGE leaves the file functions to the device.
+if(CONFIG_COMPACT_STORAGE)
+	target_sources(storage PRIVATE ${PROJECT_SOURCE_DIR}/src/softsim/fs.c)
+endif()
+
 # ss_add_test(<name> [FILES] [STDERR] [NO_OK] [LIBS <lib>...] [SOURCES <src>...]) builds <name>.c and SOURCES
 # and runs it in a fresh <name>.run directory, on a copy of files/ with FILES. Its stdout (plus stderr with
 # STDERR) must match <name>.ok, unless NO_OK.
 function(ss_add_test name)
 	cmake_parse_arguments(ARG "FILES;STDERR;NO_OK" "" "LIBS;SOURCES" ${ARGN})
 	add_executable(${name} ${name}.c ${ARG_SOURCES})
+	if(CONFIG_COMPACT_STORAGE AND "storage" IN_LIST ARG_LIBS)
+		target_sources(${name} PRIVATE ${PROJECT_SOURCE_DIR}/tests/hex_fs.c)
+	endif()
 	target_include_directories(${name} PRIVATE ${PROJECT_SOURCE_DIR} ${PROJECT_SOURCE_DIR}/include)
 	target_link_libraries(${name} PRIVATE ${ARG_LIBS})
 	target_compile_options(${name} PRIVATE -UNDEBUG) # the checks are assert()s
@@ -55,7 +63,9 @@ add_subdirectory(get_response)
 add_subdirectory(list)
 add_subdirectory(record_bounds)
 add_subdirectory(record_current)
-add_subdirectory(storage)
+if(NOT CONFIG_COMPACT_STORAGE) # counts the writes of the text storage
+	add_subdirectory(storage)
+endif()
 add_subdirectory(storage_compact)
 add_subdirectory(utils)
 add_subdirectory(pin)
