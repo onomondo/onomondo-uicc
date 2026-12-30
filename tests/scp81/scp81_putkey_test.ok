@@ -1,0 +1,17 @@
+putkey sgp11_putkey_scp81_over_scp80: ok
+putkey sgp11_putkey_scp81_over_scp81: ok
+putkey rotate_kvn41_over_scp80: ok
+putkey rotate_kvn41_over_scp81: ok
+putkey wrong_dek: ok
+putkey no_dek: ok
+get_status g4/amdB_a1_nominal: ok
+get_status g6/drop_after_complete_script: ok
+get_status g8/http_400_mid_session: ok
+get_status g8/malformed_ae_missing_eoc: ok
+get_status formats and errors: ok
+putkey truncations: ok
+putkey replace_one_key_keeps_set: ok
+putkey replace_set_new_kvn_moves_set: ok
+putkey move_onto_existing_kvn_refused: ok
+putkey short_psk_refused: ok
+sd_params opaque 128-byte psk id: ok

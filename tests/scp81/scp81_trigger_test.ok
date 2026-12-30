@@ -1,0 +1,20 @@
+trigger sgp11_open_scp81_session: ok
+trigger sgp11_open_scp81_session_tar_b20100: ok
+trigger sgp11_open_scp81_mno_session: ok
+trigger sgp11_open_scp81_with_retry: ok
+trigger retry_timer_tag_25: ok
+trigger sgp11_open_scp81_session_with_no_ip_address: ok
+trigger trigger_56_bytes: ok
+trigger trigger_full: ok
+trigger trigger_short: ok
+trigger trigger_next_counter: ok
+missing empty_trigger: ok
+missing no_security_parameters: ok
+missing no_http_post_parameters: ok
+missing http_post_uri_only: ok
+missing no_connection_parameters: ok
+psk_id opaque 74 bytes: ok
+psk_id opaque 128 bytes: ok
+psk_id opaque 255 bytes: ok
+timer: ok
+header_safe: ok

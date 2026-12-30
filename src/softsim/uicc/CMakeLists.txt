@@ -50,8 +50,26 @@ if(BUILD_TESTING)
 	add_compile_definitions(CONFIG_USE_LOGS)
 endif()
 
+# SCP81 admin agent (GP Amendment B): expanded remote format, GP ISD, BIP,
+# TLS-PSK via Mbed TLS, HTTP.
+if(CONFIG_SCP81)
+	list(APPEND uicc_collection uicc_expanded.c uicc_gp.c uicc_bip.c uicc_scp81_param.c uicc_scp81_http.c)
+endif()
+
 # Combine UICC with or without testing required files
 add_library(uicc STATIC ${uicc_collection})
+
+if(CONFIG_SCP81)
+	# A project that builds Mbed TLS itself can provide the MbedTLS::mbedtls target;
+	# otherwise an installed Mbed TLS 3.6 is found (CMAKE_PREFIX_PATH or MbedTLS_DIR).
+	# Its target carries the MBEDTLS_CONFIG_FILE it was built with.
+	if(NOT TARGET MbedTLS::mbedtls)
+		find_package(MbedTLS 3.6 REQUIRED)
+	endif()
+	target_link_libraries(uicc PUBLIC MbedTLS::mbedtls)
+	# the key store pulls in the file system code: keep the static archive order right
+	target_link_libraries(uicc PUBLIC milenage crypto storage)
+endif()
 
 target_include_directories(uicc
 	PUBLIC
