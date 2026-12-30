@@ -122,6 +122,10 @@ $ ./src/softsim/softsim
 ...
 ```
 
+`softsim` connects to the vpcd at 127.0.0.1 port 35963 (0x8C7B). To use another vpcd or
+reader slot, set `VPCD_HOST` (an IPv4 address) and `VPCD_PORT`. vpcd opens one port per slot,
+so `VPCD_PORT=35964 ./src/softsim/softsim` inserts the card into the second slot.
+
 When the program is running, `pcsc_scan` should show the presence of a card in the Virtual PCD reader:
 
 ```

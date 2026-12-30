@@ -199,6 +199,39 @@ static void sig_usr1(int signum)
 	running = false;
 }
 
+/*! Address of the VPCD to connect to: VPCD_HOST (an IPv4 address) and VPCD_PORT
+ *  from the environment, 127.0.0.1 and 35963 (0x8C7B) by default. vpcd opens one
+ *  port per reader slot, the next slot is on the next port. */
+static int vpcd_server_addr_from_env(struct sockaddr_in *addr)
+{
+	const char *host = getenv("VPCD_HOST");
+	const char *port = getenv("VPCD_PORT");
+	unsigned long port_num = VPCD_PORT;
+	char *end;
+
+	memset(addr, 0, sizeof(*addr));
+	addr->sin_family = AF_INET;
+
+	if (!host || !*host)
+		host = VPCD_HOST;
+	if (inet_pton(AF_INET, host, &addr->sin_addr) != 1) {
+		SS_LOGP(SVPCD, LERROR, "VPCD_HOST is not an IPv4 address: %s -- abort!\n", host);
+		return -1;
+	}
+
+	if (port && *port) {
+		errno = 0;
+		port_num = strtoul(port, &end, 0);
+		if (errno || *end || port_num == 0 || port_num > 65535) {
+			SS_LOGP(SVPCD, LERROR, "VPCD_PORT is not a port number: %s -- abort!\n", port);
+			return -1;
+		}
+	}
+	addr->sin_port = htons((uint16_t)port_num);
+
+	return 0;
+}
+
 int main(void)
 {
 	int socket_fd;
@@ -222,9 +255,8 @@ int main(void)
 		exit(1);
 	}
 
-	vpcd_server_addr.sin_family = AF_INET;
-	vpcd_server_addr.sin_addr.s_addr = inet_addr(VPCD_HOST);
-	vpcd_server_addr.sin_port = htons(VPCD_PORT);
+	if (vpcd_server_addr_from_env(&vpcd_server_addr) != 0)
+		exit(1);
 
 	socket_flag = 1;
 	if (setsockopt(socket_fd, IPPROTO_TCP, TCP_NODELAY, (char *)&socket_flag, sizeof(socket_fd))) {
