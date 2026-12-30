@@ -22,6 +22,9 @@
 #include "command.h"
 #include "uicc_lchan.h"
 #include "context.h"
+#ifdef CONFIG_SCP81
+#include "uicc_scp81.h"
+#endif
 #include "apdu.h"
 #include "uicc_ins.h"
 #include "proactive.h"
@@ -97,6 +100,9 @@ void ss_free_ctx(struct ss_context *ctx)
 	/* A port may end the card session here, without ss_reset() */
 	ss_uicc_refresh_session_end(ctx);
 #endif
+#ifdef CONFIG_SCP81
+	ss_scp81_free(ctx);
+#endif
 
 	ss_uicc_lchan_free(ctx);
 
@@ -124,6 +130,10 @@ void ss_reset(struct ss_context *ctx)
 	ss_uicc_sms_tx_clear(ctx);
 	/* Consumes refresh_state, so it runs before the memset below */
 	ss_uicc_refresh_session_end(ctx);
+#endif
+#ifdef CONFIG_SCP81
+	/* the terminal's channels are gone after a reset */
+	ss_scp81_reset(ctx);
 #endif
 	memset(&ctx->proactive, 0, sizeof(ctx->proactive));
 

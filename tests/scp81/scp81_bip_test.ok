@@ -1,0 +1,19 @@
+bip open_channel_tcp: ok
+bip sgp11_open_channel_expected: ok
+bip open_channel_3_1_1 (alpha kept): ok
+bip send_data_immediate_1_1_1: ok
+bip send_data_store_1_2_1: ok
+bip send_data_store_1_2_2: ok
+bip receive_data_1_1_1: ok
+bip close_channel_1_1_1: ok
+bip terminal_response_open_channel_tcp: ok
+bip terminal_response_open_channel_3_1_1A: ok
+bip terminal_response_open_channel_3_1_1B: ok
+bip terminal_response_send_data_1_1_1: ok
+bip terminal_response_receive_data_1_1_1: ok
+bip terminal_response_receive_data_1_1_5: ok
+bip terminal_response_close_channel_1_1_1: ok
+bip tr truncations: ok
+bip event_data_available_1_1_1_rx: ok
+bip event_data_available_27_22_7_10_1_1: ok
+bip event_channel_status_link_dropped: ok

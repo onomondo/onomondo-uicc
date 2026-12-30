@@ -14,6 +14,9 @@
 #include "uicc_refresh.h"
 #include "btlv.h"
 #include "ctlv.h"
+#ifdef CONFIG_SCP81
+#include "uicc_scp81.h"
+#endif
 
 /* Number of poll cycles until a TERMINAL RESPONSE is concidered lost. */
 #define MAX_POLL_CYCLES 30
@@ -134,6 +137,18 @@ const struct ber_tlv_desc *ss_proactive_get_cat_descr(void)
 /* Guarded as a whole: without SMS (and so without OTA and REFRESH) the array
  * would be empty, which ISO C does not allow. */
 #ifndef CONFIG_DISABLE_SMS
+#ifdef CONFIG_SCP81
+/* A REFRESH (possibly a UICC reset) would end an SCP81 session and lose its
+ * pending result: the agent announces the file changes when it is done. */
+static void refresh_poll(struct ss_context *ctx)
+{
+	if (!ss_scp81_busy(ctx))
+		ss_uicc_refresh_poll(ctx);
+}
+#else
+#define refresh_poll ss_uicc_refresh_poll
+#endif
+
 const struct ss_proactive_task proactive_tasks[] = {
 	{
 		.name = "SM QUEUE",
@@ -141,8 +156,15 @@ const struct ss_proactive_task proactive_tasks[] = {
 	},
 	{
 		.name = "REFRESH",
-		.handler = ss_uicc_refresh_poll,
+		.handler = refresh_poll,
 	},
+#ifdef CONFIG_SCP81
+	/* last, so a PoR SMS queued with a trigger goes out before the session starts */
+	{
+		.name = "SCP81",
+		.handler = ss_scp81_poll,
+	},
+#endif
 };
 #endif
 

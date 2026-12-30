@@ -78,3 +78,25 @@ if(TARGET utils)
 else()
 	message(STATUS "Fuzz: skipping fuzz_profile (needs -DCONFIG_USE_UTILS=y)")
 endif()
+
+# SCP81 parsers fed from the network: trigger, expanded format, HTTP.
+# Seeds are the test vectors (tests/scp81/seeds.txt).
+if(CONFIG_SCP81)
+	set(scp81_seeds ${PROJECT_SOURCE_DIR}/tests/scp81/seeds.txt)
+	add_custom_command(
+		OUTPUT ${corpus_dir}/scp81.stamp
+		COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/scp81_seeds.py ${scp81_seeds} ${corpus_dir}
+		COMMAND ${CMAKE_COMMAND} -E touch ${corpus_dir}/scp81.stamp
+		DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/scp81_seeds.py ${scp81_seeds}
+		COMMENT "Generating SCP81 fuzz seed corpus"
+		VERBATIM
+	)
+	add_custom_target(fuzz_corpus_scp81 DEPENDS ${corpus_dir}/scp81.stamp)
+	foreach(t trigger expanded http)
+		string(TOUPPER ${t} T)
+		add_fuzz_target(fuzz_scp81_${t} fuzz_scp81.c scp81_${t})
+		add_dependencies(fuzz_scp81_${t} fuzz_corpus_scp81)
+		target_compile_definitions(fuzz_scp81_${t} PRIVATE FUZZ_SCP81_${T})
+		target_link_libraries(fuzz_scp81_${t} PRIVATE uicc)
+	endforeach()
+endif()

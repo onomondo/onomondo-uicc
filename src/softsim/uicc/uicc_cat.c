@@ -25,6 +25,9 @@
 #include "btlv.h"
 #include "ctlv.h"
 #include "sms.h"
+#ifdef CONFIG_SCP81
+#include "uicc_scp81.h"
+#endif
 
 /*! handler to handle CAT enevelope commands */
 struct ss_cat_envelope_command {
@@ -75,6 +78,14 @@ leave:
 #endif
 }
 
+#ifdef CONFIG_SCP81
+/* Handler function to handle CAT EVENT DOWNLOAD (Data available, Channel status) */
+static int handle_event_dwnld(struct ss_apdu *apdu, struct ss_buf *cat_template)
+{
+	return ss_scp81_event(apdu->ctx, cat_template->data, cat_template->len);
+}
+#endif
+
 const struct ss_cat_envelope_command cat_envelope_commands[] = {
 	{
 		.name = "SMS PP DOWNLOAD",
@@ -82,6 +93,14 @@ const struct ss_cat_envelope_command cat_envelope_commands[] = {
 		.handler = handle_sms_pp_dwnld,
 		.minlen = 3,
 	},
+#ifdef CONFIG_SCP81
+	{
+		.name = "EVENT DOWNLOAD",
+		.iei = TS_101_220_IEI_EVENT_DWNLD,
+		.handler = handle_event_dwnld,
+		.minlen = 3,
+	},
+#endif
 };
 
 /*! TERMINAL PROFILE (TS 102 221 Section 11.2.1) */
@@ -137,6 +156,10 @@ int ss_uicc_cat_cmd_envelope(struct ss_apdu *apdu)
 	}
 
 	ss_btlv_free(envelope);
+#ifdef CONFIG_SCP81
+	/* let the admin agent use a free proactive slot before the SW is built */
+	ss_scp81_kick(apdu->ctx);
+#endif
 	return rc;
 }
 
@@ -179,6 +202,9 @@ int ss_uicc_cat_cmd_term_resp(struct ss_apdu *apdu)
 
 	ss_proactive_reset(apdu->ctx);
 	callback(apdu->ctx, apdu->cmd, apdu->lc);
+#ifdef CONFIG_SCP81
+	ss_scp81_kick(apdu->ctx);
+#endif
 
 	return 0;
 }

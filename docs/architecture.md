@@ -89,6 +89,8 @@ Proprietary files use 32-bit FIDs, unreachable by SELECT (which takes 16-bit FID
 | `a003` | PIN records: state + retry counters | [`uicc_pin.c`](../src/softsim/uicc/uicc_pin.c) |
 | `a004` | OTA key records: `TAR(3) MSL(1) KIC-ind(1) KID-ind(1) KIC(16) KID(16)` | header comment in [`uicc_remote_cmd.c`](../src/softsim/uicc/uicc_remote_cmd.c) |
 | `a005` | OTA counters: 5-byte CNTR per TAR | `get_cntr_from_tar()` in `uicc_remote_cmd.c` |
+| `a006` | `CONFIG_SCP81` key store: `KVN(1) KID(1) type(1) length(1) value(32)` | [`uicc_gp.h`](../src/softsim/uicc/uicc_gp.h) |
+| `a007` | `CONFIG_SCP81` SD administration session parameters: `4F L AID 85 L params` | `uicc_gp.h`, [scp81.md](scp81.md) |
 | `a100`–`a11f`, `a120` | 32 SEQ buckets (8 B big-endian each) + delta | `get_seq_data()` in `uicc_auth.c` |
 | `5f100001` | per-DF SFI→FID registry, 31 × 2-byte records, record index = SFI | [`sfi.c`](../src/softsim/uicc/sfi.c) |
 

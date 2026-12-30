@@ -18,6 +18,7 @@ targets
 .editorconfig
 *.py
 !tests/fuzz/gen_corpus.py
+!tests/fuzz/scp81_seeds.py
 
 # clang-format
 .cache
