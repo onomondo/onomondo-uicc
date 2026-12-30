@@ -53,7 +53,8 @@ endif()
 # SCP81 admin agent (GP Amendment B): expanded remote format, GP ISD, BIP,
 # TLS-PSK via Mbed TLS, HTTP.
 if(CONFIG_SCP81)
-	list(APPEND uicc_collection uicc_expanded.c uicc_gp.c uicc_bip.c uicc_scp81_param.c uicc_scp81_http.c)
+	list(APPEND uicc_collection uicc_expanded.c uicc_gp.c uicc_bip.c uicc_scp81_param.c uicc_scp81_http.c
+				    uicc_scp81.c)
 endif()
 
 # Combine UICC with or without testing required files
@@ -67,7 +68,7 @@ if(CONFIG_SCP81)
 		find_package(MbedTLS 3.6 REQUIRED)
 	endif()
 	target_link_libraries(uicc PUBLIC MbedTLS::mbedtls)
-	# the key store pulls in the file system code: keep the static archive order right
+	# the agent pulls in the OTA and file system code: keep the static archive order right
 	target_link_libraries(uicc PUBLIC milenage crypto storage)
 endif()
 

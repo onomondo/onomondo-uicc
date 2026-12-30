@@ -29,6 +29,9 @@ struct ss_context {
 	bool fs_chg_is_borrowed;
 
 	bool is_suspended;
+
+	/* SCP81 admin agent state (uicc_scp81.c), NULL until the first trigger */
+	void *scp81;
 };
 
 struct ss_context *ss_new_reporting_ctx(uint8_t *fs_chg_filelist);

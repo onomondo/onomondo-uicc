@@ -120,6 +120,7 @@ Options (root `CMakeLists.txt`; echoed at compile time by
 | `CONFIG_USE_EXPERIMENTAL_SUSPEND_COMMAND` | SUSPEND UICC support |
 | `CONFIG_BUILD_LIB_ONLY` | Skips the unix `softsim` demo executable |
 | `CONFIG_DISABLE_SMS` | Drops the SMS codec and rx/tx and, with them, RFM/OTA remote commands, AES decrypt, AES-CMAC and the REFRESH they drive (incl. both changed-file lists). CAT stays: TERMINAL PROFILE answers `9000`; an SMS-PP DOWNLOAD envelope answers `6F00`, which TS 31.111 clause 7.1.1.1 maps to an RP-ACK, and logs an error. Leave EF.UST service n°28 set: clearing it makes the terminal store class-2 messages in EF.SMS, which the shipped `files/` tree does not have |
+| `CONFIG_SCP81` | Adds the SCP81 admin agent (remote administration over HTTPS, GP Amendment B). Needs Mbed TLS 3.6 and SMS, excludes `CONFIG_EXTERNAL_KEY_LOAD`; see [scp81.md](scp81.md) |
 | `CONFIG_ENABLE_SANITIZE` / `CONFIG_BUILD_FUZZERS` | Development builds only |
 | `CONFIG_SS_STORAGE_PATH_DEFAULT` (`"./files"`), `CONFIG_SS_STORAGE_PATH_MAX` (`100`) | Storage root and path-length cap |
 

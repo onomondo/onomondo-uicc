@@ -182,6 +182,7 @@ with details in the code's in-line documentation:
   * A1xx: SIM authentication sequence numbers
   * A003: PINs and their state
   * A004: TARs and keys for remote commands (OTA RFM)
+  * A006, A007: SCP81 keys and administration session parameters (only with `CONFIG_SCP81`, see [docs/scp81.md](docs/scp81.md))
 
 * Permissions granted to the remotes in OTA RFM are expressed in terms of PINs (CHVs) to allow unified management of permissions.
   The PINs active with any given OTA TAR are hard-coded in `setup_ctx_from_tar` until the need for further customization arises;

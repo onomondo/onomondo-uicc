@@ -284,7 +284,7 @@ static int handle_sm(struct ss_context *ctx, struct ss_sm_hdr *sm_hdr, uint8_t *
 
 	assert(sm_hdr->tp_mti == SMS_MTI_DELIVER);
 
-	rc = ss_uicc_remote_cmd_receive(tp_ud_len, tp_ud, response_len, response, &sms_response, ctx->fs_chg_filelist);
+	rc = ss_uicc_remote_cmd_receive(tp_ud_len, tp_ud, response_len, response, &sms_response, ctx);
 
 	if (sms_response != NULL) {
 		struct ss_sm_hdr response_hdr;

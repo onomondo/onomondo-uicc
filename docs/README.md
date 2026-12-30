@@ -7,6 +7,7 @@ A portable, dependency-free C implementation of a SIM/UICC/USIM.
 | You are | Read |
 |---|---|
 | Consuming the library as-is, on a unix or embedded host | [integration.md](integration.md) — API and buffer contracts, CMake, the port surface, storage backends, provisioning |
+| Using remote administration over HTTPS (`CONFIG_SCP81`) | [scp81.md](scp81.md) — build with Mbed TLS, the key store and SD parameter files, what the agent supports |
 | Changing the library | [architecture.md](architecture.md) — code map, state model, storage encoding, testing |
 
 ## Sources of truth
