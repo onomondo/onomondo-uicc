@@ -93,6 +93,86 @@ static void command_packet_test(void)
 	ss_free_ctx(ctx);
 }
 
+/* SPI2 PoR modes (TS 102 225 5.1.1): the command packets of command_packet_test()
+ * with SELECT MF (3F00), SELECT of a missing file (FFFF) or VERIFY ADM1 without
+ * data (which asks for the retry counter, 63Cx), counters 2 to 6.
+ *   SPI2 38: no PoR, so no response data and no SMS
+ *   SPI2 3A: PoR only on error, none after SELECT MF, one after the failed SELECT
+ *            (its additional data: 1 command executed, SW 6A82) and one after the
+ *            warning 63Cx
+ *   SPI2 3B: reserved, refused on the header with 6200 */
+static void por_mode_test(void)
+{
+	struct ss_context *ctx;
+	uint8_t resp[300];
+	size_t resp_len;
+	uint16_t sw;
+	char *dump;
+
+	ss_log_mask = 0;
+	ctx = ss_new_ctx();
+	ss_reset(ctx);
+	ss_log_mask = 0;
+
+	sw = transact_hex_apdu(ctx, "8010000014ffffffffffffffffffffffffffffffffffffffff", resp, sizeof(resp),
+			       &resp_len);
+	assert(sw == 0x9000);
+
+	sw = transact_hex_apdu(ctx,
+			       "80c200004bd14982028381860510426587f98b3c60039121437ff6624080119342802d0270000028"
+			       "1516383232b0001115700425a5be6cd5c5fcfb1fb56b6c2cf5c2069b6cb3db565437c5a435b6bd6c",
+			       resp, sizeof(resp), &resp_len);
+	printf("ENVELOPE no PoR: %zu %04x\n", resp_len, sw);
+	assert(sw == 0x9000 && resp_len == 2);
+
+	sw = transact_hex_apdu(ctx,
+			       "80c200004bd14982028381860510426587f98b3c60039121437ff6624080119342802d0270000028"
+			       "15163a3232b000116f40dce15548e1c7400d8060198082eba8e1e36078795964abf899a33cc26b39",
+			       resp, sizeof(resp), &resp_len);
+	printf("ENVELOPE PoR on error, no error: %zu %04x\n", resp_len, sw);
+	assert(sw == 0x9000 && resp_len == 2);
+
+	sw = transact_hex_apdu(ctx,
+			       "80c200004bd14982028381860510426587f98b3c60039121437ff6624080119342802d0270000028"
+			       "15163a3232b0001186464f5ba6f70b4019e7a815df6865aa2818a1b4364d5f9b1aa39bdd241f1114",
+			       resp, sizeof(resp), &resp_len);
+	dump = ss_hexdump(resp, resp_len >= 2 ? resp_len - 2 : 0);
+	printf("ENVELOPE PoR on error, error: %s %04x\n", dump, sw);
+	assert(sw == 0x913f);
+
+	/* FETCH: the PoR in a SEND SHORT MESSAGE, then its TERMINAL RESPONSE */
+	sw = transact_hex_apdu(ctx, "801200003f", resp, sizeof(resp), &resp_len);
+	dump = ss_hexdump(resp, resp_len >= 2 ? resp_len - 2 : 0);
+	printf("FETCH: %s %04x\n", dump, sw);
+	assert(sw == 0x9000);
+	sw = transact_hex_apdu(ctx, "801400000c810301130082028281830100", resp, sizeof(resp), &resp_len);
+	assert(sw == 0x9000);
+
+	sw = transact_hex_apdu(ctx,
+			       "80c200004bd14982028381860510426587f98b3c60039121437ff6624080119342802d0270000028"
+			       "15163a3232b0001188581ebc9f35eca863b724d464bbff57be87e42ae26462114751d33c778f83e3",
+			       resp, sizeof(resp), &resp_len);
+	dump = ss_hexdump(resp, resp_len >= 2 ? resp_len - 2 : 0);
+	printf("ENVELOPE PoR on error, warning: %s %04x\n", dump, sw);
+	assert(sw == 0x913f);
+
+	sw = transact_hex_apdu(ctx, "801200003f", resp, sizeof(resp), &resp_len);
+	dump = ss_hexdump(resp, resp_len >= 2 ? resp_len - 2 : 0);
+	printf("FETCH: %s %04x\n", dump, sw);
+	assert(sw == 0x9000);
+	sw = transact_hex_apdu(ctx, "801400000c810301130082028281830100", resp, sizeof(resp), &resp_len);
+	assert(sw == 0x9000);
+
+	sw = transact_hex_apdu(ctx,
+			       "80c200004bd14982028381860510426587f98b3c60039121437ff6624080119342802d0270000028"
+			       "15163b3232b0001133fecb7efde5518146bda4d44c1c622756dd2135cb724b1e66fa356b779c7ec4",
+			       resp, sizeof(resp), &resp_len);
+	printf("ENVELOPE PoR mode reserved: %04x\n", sw);
+	assert(sw == 0x6200);
+
+	ss_free_ctx(ctx);
+}
+
 /* Valid command packets with 3DES as the cipher (KIc 35) or as the checksum
  * (KID 35), AES for the other: refused on the header with 6200. */
 static void triple_des_refused_test(void)
@@ -399,6 +479,7 @@ static void concat_sm_table7_ie_order_test(void)
 int main(void)
 {
 	command_packet_test();
+	por_mode_test();
 	triple_des_refused_test();
 	short_header_msl_test();
 	padding_only_template_test();

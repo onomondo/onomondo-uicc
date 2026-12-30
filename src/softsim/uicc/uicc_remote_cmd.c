@@ -155,6 +155,9 @@ struct command_parameters {
 	 * 0: PoR via SMS-DELIVER-REPORT
 	 * 1: PoR via SMS-SUBMIT */
 	bool out_por_via_sms_submit;
+
+	/* ETSI TS 102 225 5.1.1, SPI2 b2b1: 0 no PoR, 1 PoR, 2 PoR on error only */
+	uint8_t por_mode;
 };
 
 /* Parse the clear text part of the command packet header
@@ -215,10 +218,12 @@ static int parse_cmd_hdr_clrtxt(struct command_parameters *param, size_t cmd_pac
 	/* Parse counter options (see also enum cntr_mgmnt) */
 	param->cntr_mgmnt = (spi1 >> 3) & 0x03;
 
-	if ((spi2 & 0x03) != 0x01) {
-		SS_LOGP(SREMOTECMD, LERROR, "SPI2 supported values are limited to \"PoR required\"\n");
+	/* SPI2 b2b1: '00' no PoR, '01' PoR required, '10' PoR only on error, '11' reserved */
+	if ((spi2 & 0x03) == 0x03) {
+		SS_LOGP(SREMOTECMD, LERROR, "SPI2 PoR mode '11' is reserved\n");
 		return -SS_SW_WARN_NO_INFO_NV_UNCHANGED;
 	}
+	param->por_mode = spi2 & 0x03;
 	param->out_ciphering = spi2 & 0x10;
 	switch (spi2 & 0x0c) {
 	case 0x00:
@@ -702,6 +707,12 @@ static size_t process_commands(uint8_t *tar, size_t commands_len, uint8_t *comma
 	return written_length + 1;
 }
 
+/* A status word that does not ask for a PoR in the "PoR on error" mode */
+static bool por_sw_is_ok(uint16_t sw)
+{
+	return sw == 0x9000 || (sw >> 8) == 0x91;
+}
+
 /* Decrypt data using a specified algorithm. */
 static int decrypt(uint8_t *data, size_t data_len, uint8_t *key, size_t key_len, enum enc_algorithm alg)
 {
@@ -1084,6 +1095,19 @@ int ss_uicc_remote_cmd_receive(size_t cmd_packet_len, uint8_t *cmd_packet, size_
 		SS_LOGP(SREMOTECMD, LERROR, "Command processing encountered internal allocation error\n");
 		ret = SS_SW_ERR_EXEC_MEMORY_PROBLEM;
 		ss_buf_free(response_message);
+		goto clear_out;
+	}
+
+	/* No PoR requested, or a PoR only on error and the last command ended with
+	 * 9000 or 91xx (TS 102 225 5.1.1). A warning such as 63Cx after a wrong PIN
+	 * counts as an error here. The additional response data starts with the
+	 * number of executed commands and the status word of the last one. */
+	if (param.por_mode == 0 || (param.por_mode == 2 && command_output_length >= 3 &&
+				    por_sw_is_ok((response_message->data[16 + param.out_integrity_len + 1] << 8) |
+						 response_message->data[16 + param.out_integrity_len + 2]))) {
+		ss_buf_free(response_message);
+		*response_len = 0;
+		ret = 0;
 		goto clear_out;
 	}
 
