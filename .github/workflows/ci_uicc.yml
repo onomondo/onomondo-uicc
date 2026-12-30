@@ -90,6 +90,72 @@ jobs:
         env:
           CC: ${{ matrix.compiler }}
 
+  scp81:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 15
+
+    strategy:
+      matrix:
+        compiler: [gcc, clang]
+
+    steps:
+      - name: Checkout Project
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Install CMake
+        uses: lukka/get-cmake@a1a8216777d3cbbf5602c73b9ddd3e98257ecdc4 # v4.5.1
+        with:
+          cmakeVersion: 3.27.0
+          ninjaVersion: 1.11.1
+
+      - name: Install CLANG
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y clang libclang-rt-18-dev
+        if: matrix.compiler == 'clang'
+
+      # Mbed TLS 3.6.8 (LTS), checked against the tag's commit, with the minimal
+      # configuration the SCP81 agent needs
+      - name: Build Mbed TLS
+        run: |
+          git clone --depth 1 --branch v3.6.8 https://github.com/Mbed-TLS/mbedtls.git ../mbedtls
+          test "$(git -C ../mbedtls rev-parse HEAD)" = 82e69999f91126589a28b70dd75b69fbcabe2711
+          git -C ../mbedtls submodule update --init --depth 1
+          cmake -S ../mbedtls -B ../mbedtls/build -DCMAKE_BUILD_TYPE=Release -DENABLE_PROGRAMS=OFF \
+            -DENABLE_TESTING=OFF -DMBEDTLS_CONFIG_FILE=$PWD/config/scp81_mbedtls_config.h \
+            -DCMAKE_INSTALL_PREFIX=$PWD/../mbedtls-install
+          cmake --build ../mbedtls/build --target install
+        env:
+          CC: ${{ matrix.compiler }}
+
+      - name: Configure, Build and Test
+        run: |
+          cmake -S . -B build -DBUILD_TESTING=y -DCONFIG_USE_SYSTEM_HEAP=y -DCONFIG_ENABLE_SANITIZE=y \
+            -DCONFIG_SCP81=y -DCMAKE_PREFIX_PATH=$PWD/../mbedtls-install
+          cmake --build build
+          cd build && ctest --output-on-failure
+        env:
+          CC: ${{ matrix.compiler }}
+
+      - name: Build with -Wextra -Werror
+        if: matrix.compiler == 'gcc'
+        run: |
+          cmake -S . -B build-wextra -DBUILD_TESTING=y -DCONFIG_USE_SYSTEM_HEAP=y -DCONFIG_SCP81=y \
+            -DCMAKE_PREFIX_PATH=$PWD/../mbedtls-install "-DCMAKE_C_FLAGS=-Wextra -Werror"
+          cmake --build build-wextra
+        env:
+          CC: gcc
+
+      - name: Replay the SCP81 fuzz seed corpora
+        if: matrix.compiler == 'clang'
+        run: |
+          cmake -S . -B build-fuzz -G Ninja -DBUILD_TESTING=y -DCONFIG_BUILD_FUZZERS=y -DCONFIG_USE_SYSTEM_HEAP=y \
+            -DCONFIG_SCP81=y -DCMAKE_PREFIX_PATH=$PWD/../mbedtls-install
+          cmake --build build-fuzz
+          cd build-fuzz && ctest --output-on-failure -R '^fuzz_scp81_.*_corpus$'
+        env:
+          CC: clang
+
   cross-compile:
     runs-on: ubuntu-26.04
     timeout-minutes: 15
