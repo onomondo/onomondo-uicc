@@ -32,6 +32,17 @@
  * extended Le trailer; longer inputs only cost the fuzzer time. */
 #define MAX_PARSE 300
 
+extern uint32_t ss_log_mask;
+
+int LLVMFuzzerInitialize(int *argc, char ***argv)
+{
+	(void)argc;
+	(void)argv;
+
+	ss_log_mask = 0;
+	return 0;
+}
+
 int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size)
 {
 	struct ss_apdu apdu = { 0 };
