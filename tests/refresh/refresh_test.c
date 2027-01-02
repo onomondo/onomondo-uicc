@@ -402,6 +402,7 @@ static void por_by_sms_test(void)
 	fetch(ctx, sw, resp, &resp_len);
 	assert(resp[5] == 0x13);
 
+	ss_poll(ctx); /* the REFRESH waits behind the SMS */
 	sw = transact_hex(ctx, TR_SEND_SM_OK, resp, &resp_len);
 	printf("TERMINAL RESPONSE (SEND SHORT MESSAGE): %04x\n", sw);
 	assert(sw == 0x9114);
@@ -582,6 +583,9 @@ static void status_interleaved_test(void)
 	sw = transact_hex(ctx, "80f2000c00", resp, &resp_len);
 	printf("STATUS with the REFRESH fetched: %04x\n", sw);
 	assert(sw == 0x9000);
+	/* Nothing left to fetch: the card must cope, with any status word (TS 102 223, 6.3 NOTE 2) */
+	transact_hex(ctx, "8012000000", resp, &resp_len);
+	assert(resp_len == 2);
 	sw = transact_hex(ctx, TR_REFRESH_OK, resp, &resp_len);
 	assert(sw == 0x9000);
 	sw = poll_and_status(ctx, resp, &resp_len);
@@ -880,6 +884,7 @@ static void settle(struct ss_context *ctx)
 	assert(ctx->proactive.refresh_state.retry_counter == 0);
 	assert(ctx->fs_chg_filelist[0] == 0);
 	assert(ss_proactive_rts(ctx));
+	assert(!ctx->proactive.data && !ctx->proactive.refresh_state.filelist);
 
 	sw = envelope_rfm(ctx, RFM_FPLMN, 0x01, resp, &resp_len);
 	assert(sw == 0x9114);

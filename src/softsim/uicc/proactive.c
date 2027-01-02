@@ -227,7 +227,6 @@ bool ss_proactive_rts(const struct ss_context *ctx)
 int ss_proactive_put(struct ss_context *ctx, term_resp_cb term_resp_cb, const uint8_t *data, size_t len)
 {
 	struct ss_list *proact_cmd;
-	size_t encoded_len;
 
 	/*! The parameters *data and len are mandatory. */
 	assert(data);
@@ -244,21 +243,22 @@ int ss_proactive_put(struct ss_context *ctx, term_resp_cb term_resp_cb, const ui
 		return -EBUSY;
 	}
 
-	proact_cmd = SS_ALLOC(struct ss_list);
-	ss_list_init(proact_cmd);
-	ss_btlv_new_ie(proact_cmd, "proactive-command", TS_101_220_IEI_PROACTIVE_CMD, len, data);
-
-	encoded_len = ss_btlv_encode(ctx->proactive.data, sizeof(ctx->proactive.data), proact_cmd);
-	ss_btlv_free(proact_cmd);
-
 	/* '91 XX' announces the length in one byte (ETSI TS 102 221, 10.2.1.1):
-	 * refuse a command no FETCH could return and keep the slot free. */
-	if (encoded_len == 0 || encoded_len > 0xff) {
+	 * refuse a command no FETCH could return and keep the slot free. The
+	 * template adds a tag and up to two length bytes. */
+	if (len > 0xff - 3) {
 		SS_LOGP(SPROACT, LERROR, "unable to put data, command does not fit a FETCH response!\n");
 		return -EINVAL;
 	}
 
-	ctx->proactive.data_len = encoded_len;
+	proact_cmd = SS_ALLOC(struct ss_list);
+	ss_list_init(proact_cmd);
+	ss_btlv_new_ie(proact_cmd, "proactive-command", TS_101_220_IEI_PROACTIVE_CMD, len, data);
+
+	ctx->proactive.data = ss_btlv_encode_to_ss_buf(proact_cmd);
+	ss_btlv_free(proact_cmd);
+
+	ctx->proactive.data_len = ctx->proactive.data->len;
 	if (!term_resp_cb)
 		ctx->proactive.term_resp_cb = default_term_response_cb;
 	else
@@ -271,7 +271,8 @@ int ss_proactive_put(struct ss_context *ctx, term_resp_cb term_resp_cb, const ui
  *  \param[inout] ctx softsim context. */
 void ss_proactive_reset(struct ss_context *ctx)
 {
-	memset(ctx->proactive.data, 0, sizeof(ctx->proactive.data));
+	ss_buf_free(ctx->proactive.data);
+	ctx->proactive.data = NULL;
 	ctx->proactive.data_len = 0;
 	ctx->proactive.term_resp_cb = NULL;
 	ctx->proactive.term_resp_poll_ctr = 0;
